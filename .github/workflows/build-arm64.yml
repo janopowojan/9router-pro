@@ -1,0 +1,92 @@
+name: build-arm64
+
+on:
+  push:
+    branches: [custom]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-arm64-custom
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+
+      - name: Package arm64 build
+        run: |
+          set -euo pipefail
+          APP=dist/9router-pro-linux-arm64
+          rm -rf "$APP"
+          mkdir -p "$APP/.next" "$APP/node_modules"
+          cp -a .next/standalone/. "$APP/"
+          cp -a .next/static "$APP/.next/static"
+          cp -a public "$APP/public"
+          cp custom-server.js "$APP/custom-server.js"
+          cp -a open-sse "$APP/open-sse"
+          mkdir -p "$APP/src"
+          cp -a src/mitm "$APP/src/mitm"
+          for m in node-forge next sql.js node-machine-id; do
+            if [ -d "node_modules/$m" ]; then
+              mkdir -p "$APP/node_modules/$m"
+              cp -a "node_modules/$m/." "$APP/node_modules/$m/"
+            fi
+          done
+          # Bundle the arm64 Node runtime so the package runs without a system Node.
+          cp "$(command -v node)" "$APP/node"
+          cat > "$APP/start.sh" <<'SH'
+          #!/bin/sh
+          set -e
+          cd "$(dirname "$0")"
+          export NODE_ENV=production
+          export PORT="${PORT:-20127}"
+          export HOSTNAME="${HOSTNAME:-0.0.0.0}"
+          export NEXT_TELEMETRY_DISABLED=1
+          export DATA_DIR="${DATA_DIR:-$PWD/data}"
+          mkdir -p "$DATA_DIR"
+          exec ./node custom-server.js
+          SH
+          chmod +x "$APP/start.sh" "$APP/node"
+          tar -C dist -czf dist/9router-pro-linux-arm64.tar.gz 9router-pro-linux-arm64
+          sha256sum dist/9router-pro-linux-arm64.tar.gz > dist/9router-pro-linux-arm64.tar.gz.sha256
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 9router-pro-linux-arm64-${{ github.run_number }}
+          path: |
+            dist/9router-pro-linux-arm64.tar.gz
+            dist/9router-pro-linux-arm64.tar.gz.sha256
+          retention-days: 90
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="arm64-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" \
+            dist/9router-pro-linux-arm64.tar.gz \
+            dist/9router-pro-linux-arm64.tar.gz.sha256 \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "9router-pro arm64 build #${GITHUB_RUN_NUMBER}" \
+            --notes "Arm64 Linux build of branch custom @ ${GITHUB_SHA:0:7}. Extract, run ./start.sh, open http://127.0.0.1:20127."
