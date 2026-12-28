@@ -5,9 +5,12 @@ import { proxyAwareFetch } from "../utils/proxyFetch.js";
 
 // FreePi free accounts authenticate with a ~90-day JWT from the device-login
 // flow and call api.freepi.ai with a small set of client-fingerprint headers.
-// Free completions are gated behind an ad impression: a 403 "ads_required"
-// response is answered by fetching /ads/next and reporting /ads/impression,
-// then retrying the same request with the same session/turn ids.
+// Free completions are gated behind an ad impression: the gate surfaces either
+// as a 403 "ads_required" error or — more often — as an ordinary 200 body
+// carrying the "not viewing ads / abusing the service" refusal. Both are
+// sniffed out of the response, answered by fetching /ads/next and reporting
+// /ads/impression, then retried with the same session/turn ids and the token
+// the report returned.
 // API-key connections keep using the existing inference.freepi.ai endpoint
 // and the default executor path.
 
@@ -31,6 +34,104 @@ function clientTimezone() {
   } catch {
     return "UTC";
   }
+}
+
+// FreePi hands the ad gate back as an ordinary 200 completion, so `response.ok`
+// never reveals it and a status check alone would stream the refusal to the
+// client as if it were the model's answer. These are the refusal's own strings
+// (plus the ads_required error variant) — matching one means the body is a gate.
+const AD_GATE_MARKERS = [
+  "ads_required",
+  "your device is not viewing ads",
+  "requests stay paused until ads load",
+];
+// Bytes read before deciding a body is *not* a gate. The refusal is short and
+// terminates, so it is always fully sniffed; a real completion blows past this
+// limit and is handed on without waiting for it to finish.
+const AD_GATE_SNIFF_BYTES = Number(process.env.FREEPI_AD_GATE_SNIFF_BYTES) || 2048;
+
+function isAdGateText(text) {
+  if (!text) return false;
+  const lower = text.toLowerCase();
+  return AD_GATE_MARKERS.some((marker) => lower.includes(marker));
+}
+
+// Walk the response body until a gate marker shows up or the sniff budget runs
+// out, then hand back a stream that replays every byte already read. A non-gate
+// response therefore reaches the client byte-identical, and a gated one is
+// consumed here instead of being forwarded.
+async function sniffAdGate(response, limitBytes) {
+  const body = response?.body;
+  if (!body || typeof body.getReader !== "function") {
+    // Nothing streamable — fall back to the buffered text when we can read it.
+    let text = "";
+    try {
+      text = await response.clone().text();
+    } catch { /* unreadable body, treat as not gated */ }
+    return isAdGateText(text) ? { gated: true } : { gated: false, response };
+  }
+
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let buffered = "";
+  let bytes = 0;
+  let ended = false;
+
+  while (bytes < limitBytes) {
+    let chunk;
+    try {
+      chunk = await reader.read();
+    } catch {
+      break; // upstream died mid-sniff — replay what we already have
+    }
+    if (chunk.done) {
+      ended = true;
+      break;
+    }
+    bytes += chunk.value.byteLength;
+    buffered += decoder.decode(chunk.value, { stream: true });
+    if (isAdGateText(buffered)) {
+      try {
+        await reader.cancel();
+      } catch { /* already released */ }
+      return { gated: true };
+    }
+  }
+  if (!ended) buffered += decoder.decode(); // flush a split multibyte tail
+
+  const replay = buffered;
+  let replayed = false;
+  const stream = new ReadableStream({
+    async pull(controller) {
+      if (!replayed) {
+        replayed = true;
+        if (replay) {
+          controller.enqueue(encoder.encode(replay));
+          return;
+        }
+      }
+      try {
+        const { done, value } = await reader.read();
+        if (done) controller.close();
+        else controller.enqueue(value);
+      } catch (error) {
+        controller.error(error);
+      }
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+
+  return {
+    gated: false,
+    response: new Response(stream, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
+    }),
+  };
 }
 
 export class FreePiExecutor extends BaseExecutor {
@@ -149,15 +250,14 @@ export class FreePiExecutor extends BaseExecutor {
     const args = { model, body, stream, credentials: creds, signal, log, proxyOptions, ...rest };
 
     const first = await super.execute(args);
-    if (first.response.ok) return first;
 
-    let errorText = "";
-    try {
-      errorText = await first.response.clone().text();
-    } catch { /* non-text response, let it flow through */ }
-    if (!errorText.includes("ads_required")) return first;
+    // The gate is a body, not a status: sniff it before the response is handed
+    // on, otherwise the refusal streams through as a normal completion and the
+    // impression below never gets a chance to run.
+    const sniffed = await sniffAdGate(first.response, AD_GATE_SNIFF_BYTES);
+    if (!sniffed.gated) return { ...first, response: sniffed.response };
 
-    log?.debug?.("FREEPI", `ads_required — reporting impression and retrying once`);
+    log?.debug?.("FREEPI", "ad gate detected — reporting impression and retrying once");
     const adToken = await this.reportAd({
       token,
       version,
@@ -168,8 +268,8 @@ export class FreePiExecutor extends BaseExecutor {
     });
     if (adToken) meta.adToken = adToken;
     log?.debug?.("FREEPI", adToken
-      ? "ads_required — retrying with x-freepi-ad-token"
-      : "ads_required — ad report failed, retrying without token");
+      ? "ad gate — retrying with x-freepi-ad-token"
+      : "ad gate — ad report failed, retrying without token");
     return super.execute(args);
   }
 }
