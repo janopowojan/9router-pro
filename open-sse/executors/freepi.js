@@ -16,8 +16,14 @@ const FREEPI_FALLBACK_VERSION = "0.6.45";
 const CLIENT_VERSION_TTL_MS = 60 * 1000;
 const clientVersionCache = new Map();
 
-const OS_NAMES = { darwin: "macos", win32: "windows", linux: "linux" };
-const ARCH_NAMES = { x64: "x86_64", arm64: "arm64", ia32: "x86" };
+function isGravityImpUrl(raw) {
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" && /(^|\.)trygravity\.(ai|com)$/.test(url.hostname);
+  } catch {
+    return false;
+  }
+}
 
 function clientTimezone() {
   try {
@@ -53,6 +59,10 @@ export class FreePiExecutor extends BaseExecutor {
       // Without it the server returns the "not viewing ads / abusing the
       // service" refusal body in place of a real completion.
       headers["x-ad-context"] = "none";
+      // The server binds a completion to the ad that was reported via
+      // /ads/impression by the click_token it returned from /ads/next.
+      // Without this header the retry keeps getting ads_required.
+      if (fp.adToken) headers["x-freepi-ad-token"] = fp.adToken;
     }
     return headers;
   }
@@ -85,10 +95,11 @@ export class FreePiExecutor extends BaseExecutor {
       "x-session-id": sessionId,
       "x-turn-id": turnId,
       "x-client-version": version,
-      "x-client-os": OS_NAMES[process.platform] || process.platform,
-      "x-client-arch": ARCH_NAMES[process.arch] || process.arch,
+      "x-client-os": process.platform,
+      "x-client-arch": process.arch,
       "x-client-timezone": clientTimezone(),
       "x-client-locale": "en-US",
+      "x-ad-context": "none",
     };
 
     try {
@@ -97,20 +108,21 @@ export class FreePiExecutor extends BaseExecutor {
         headers: { ...baseHeaders, "x-ad-layout": "2", "x-ad-trigger": "user_message" },
         signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(5000)]) : AbortSignal.timeout(5000),
       }, proxyOptions);
-      if (!adRes.ok) return false;
+      if (!adRes.ok) return null;
       const ad = await adRes.json();
       const adId = ad?.ad_id;
       const clickToken = ad?.click_token;
-      if (!adId || !clickToken) return false;
+      if (!adId || !clickToken) return null;
 
       let impFired = false;
-      if (ad?.source === "gravity" && typeof ad?.imp_url === "string") {
+      if (ad?.source === "gravity" && isGravityImpUrl(ad?.imp_url)) {
         impFired = true;
-        proxyAwareFetch(ad.imp_url, {
-          method: "GET",
-          headers: { "User-Agent": "Mozilla/5.0 (compatible; freepi-bridge)" },
-          signal: AbortSignal.timeout(3000),
-        }, proxyOptions).catch(() => {});
+        try {
+          await proxyAwareFetch(ad.imp_url, {
+            method: "GET",
+            signal: AbortSignal.timeout(3000),
+          }, proxyOptions);
+        } catch { /* still report the impression below */ }
       }
 
       const impRes = await proxyAwareFetch(`${FREEPI_API_BASE}/ads/impression`, {
@@ -119,9 +131,9 @@ export class FreePiExecutor extends BaseExecutor {
         body: JSON.stringify({ ad_id: adId, click_token: clickToken, imp_fired: impFired }),
         signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(5000)]) : AbortSignal.timeout(5000),
       }, proxyOptions);
-      return impRes.ok;
+      return impRes.ok ? clickToken : null;
     } catch {
-      return false;
+      return null;
     }
   }
 
@@ -137,7 +149,7 @@ export class FreePiExecutor extends BaseExecutor {
     const args = { model, body, stream, credentials: creds, signal, log, proxyOptions, ...rest };
 
     const first = await super.execute(args);
-    if (first.response.status !== 403) return first;
+    if (first.response.ok) return first;
 
     let errorText = "";
     try {
@@ -146,7 +158,7 @@ export class FreePiExecutor extends BaseExecutor {
     if (!errorText.includes("ads_required")) return first;
 
     log?.debug?.("FREEPI", `ads_required — reporting impression and retrying once`);
-    await this.reportAd({
+    const adToken = await this.reportAd({
       token,
       version,
       sessionId: meta.sessionId,
@@ -154,6 +166,10 @@ export class FreePiExecutor extends BaseExecutor {
       signal,
       proxyOptions,
     });
+    if (adToken) meta.adToken = adToken;
+    log?.debug?.("FREEPI", adToken
+      ? "ads_required — retrying with x-freepi-ad-token"
+      : "ads_required — ad report failed, retrying without token");
     return super.execute(args);
   }
 }
