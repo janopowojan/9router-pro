@@ -33,6 +33,7 @@ import minimaxCode from "./minimax-code.js";
 import minimaxCodeGlobal from "./minimax-code-global.js";
 import nous from "./nous.js";
 import mistral from "./mistral.js";
+import freepi from "./freepi.js";
 
 // Provider configurations
 const PROVIDERS = {
@@ -65,6 +66,7 @@ const PROVIDERS = {
   "minimax-code-global": minimaxCodeGlobal,
   nous,
   mistral,
+  freepi,
 };
 
 export { PROVIDERS };

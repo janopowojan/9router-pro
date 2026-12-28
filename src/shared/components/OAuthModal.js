@@ -324,6 +324,7 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
         "minimax-code-global",
         "nous",
         "mistral",
+        "freepi",
       ];
       if (deviceCodeProviders.includes(provider)) {
         setIsDeviceCode(true);

@@ -13,11 +13,14 @@ export default {
       apiKeyUrl: "https://freepi.ai/dashboard/api",
     },
   },
-  category: "apikey",
-  authType: "apikey",
+  category: "oauth",
+  authType: "oauth",
+  authModes: ["oauth", "apikey"],
+  hasOAuth: true,
   transport: {
     baseUrl: "https://inference.freepi.ai/v1/chat/completions",
     validateUrl: "https://inference.freepi.ai/v1/models",
+    auth: { combined: true, header: "Authorization", scheme: "bearer" },
   },
   models: [
     { id: "deepseek-v4.1-flash", name: "Deepseek V4.1 Flash" },

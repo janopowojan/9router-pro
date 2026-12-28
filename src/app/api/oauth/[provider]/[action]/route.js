@@ -276,6 +276,7 @@ export async function GET(request, { params }) {
         "muse",
         "glm",
         "nous",
+        "freepi",
       ];
       let deviceData;
       if (noPkceDeviceProviders.includes(provider)) {
@@ -294,10 +295,10 @@ export async function GET(request, { params }) {
       // The per-attempt poll URL (Mistral) is stripped from the browser
       // response the same way and stored server-side next to the verifier.
       const codeVerifier = deviceData.codeVerifier || authData.codeVerifier;
-      const { codeVerifier: _droppedVerifier, _pollUrl, ...deviceFields } = deviceData || {};
+      const { codeVerifier: _droppedVerifier, _pollUrl, _pollSecret, ...deviceFields } = deviceData || {};
       const pollKey = deviceData?.device_code || deviceData?.user_code;
-      if (pollKey && codeVerifier) {
-        storeDeviceCodeSession(pollKey, { codeVerifier, provider, pollUrl: _pollUrl });
+      if (pollKey && (codeVerifier || _pollSecret)) {
+        storeDeviceCodeSession(pollKey, { codeVerifier, provider, pollUrl: _pollUrl, pollSecret: _pollSecret });
       }
       return NextResponse.json(deviceFields);
     }
@@ -579,9 +580,15 @@ export async function POST(request, { params }) {
       const resolvedVerifier = stored?.codeVerifier || codeVerifier || extraData?._qoderVerifier || null;
 
       // Providers that don't use PKCE for device code
-      const noPkceProviders = ["github", "kimi", "kimi-coding", "kilocode", "codebuddy-cn", "codebuddy-intl", "glm", "nous"];
+      const noPkceProviders = ["github", "kimi", "kimi-coding", "kilocode", "codebuddy-cn", "codebuddy-intl", "glm", "nous", "freepi"];
       let result;
-      if (noPkceProviders.includes(provider)) {
+      if (provider === "freepi") {
+        // FreePi needs the server-side poll_secret issued with the session.
+        result = await pollForToken(provider, deviceCode, null, {
+          ...(extraData || {}),
+          _pollSecret: stored?.pollSecret,
+        });
+      } else if (noPkceProviders.includes(provider)) {
         // kimi needs extraData._kimiDeviceId for stable X-Msh-Device-Id (CLIProxyAPI parity)
         result = await pollForToken(provider, deviceCode, null, extraData);
       } else if (provider === "kiro") {

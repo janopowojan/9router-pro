@@ -12,12 +12,13 @@ const DEVICE_CODE_TTL_MS = 15 * 60 * 1000;
 
 const sessions = new Map(); // deviceCode → { codeVerifier, provider, pollUrl, createdAt }
 
-export function storeDeviceCodeSession(deviceCode, { codeVerifier, provider, pollUrl } = {}) {
-  if (!deviceCode || !codeVerifier) return false;
+export function storeDeviceCodeSession(deviceCode, { codeVerifier, provider, pollUrl, pollSecret } = {}) {
+  if (!deviceCode || (!codeVerifier && !pollSecret)) return false;
   sessions.set(deviceCode, {
-    codeVerifier,
+    codeVerifier: codeVerifier || null,
     provider: provider || null,
     pollUrl: typeof pollUrl === "string" && pollUrl ? pollUrl : null,
+    pollSecret: typeof pollSecret === "string" && pollSecret ? pollSecret : null,
     createdAt: Date.now(),
   });
   return true;

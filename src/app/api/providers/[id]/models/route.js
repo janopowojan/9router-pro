@@ -181,6 +181,40 @@ function buildQoderModelsResolver(providerId) {
 
 // Provider models endpoints configuration
 const PROVIDER_MODELS_CONFIG = {
+  freepi: {
+    customResolver: async (connection) => {
+      const isOAuth = connection.authType === "oauth" || (connection.accessToken && !connection.apiKey);
+      const token = isOAuth ? connection.accessToken : connection.apiKey || connection.accessToken;
+      if (!token) return { error: "No valid token found", status: 401 };
+      const url = isOAuth
+        ? "https://api.freepi.ai/client-version"
+        : "https://inference.freepi.ai/v1/models";
+      try {
+        const response = await fetch(url, {
+          method: "GET",
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        if (!response.ok) {
+          return { error: `Failed to fetch models: ${response.status}`, status: response.status };
+        }
+        const data = await response.json();
+        const list = isOAuth ? data?.models : (data?.data || []);
+        const models = (Array.isArray(list) ? list : [])
+          .map((m) => {
+            const id = typeof m === "string" ? m : m?.id;
+            if (!id) return null;
+            return { id, name: (typeof m === "object" && (m.name || m.label)) || id };
+          })
+          .filter(Boolean);
+        return { models };
+      } catch (error) {
+        return { error: error?.message || "Failed to fetch FreePi models", status: 502 };
+      }
+    },
+  },
   "muse": {
     url: "https://api.meta.ai/v1/models",
     method: "GET",
