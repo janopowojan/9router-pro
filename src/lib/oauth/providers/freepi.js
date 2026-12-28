@@ -28,6 +28,23 @@ const freepi = {
       throw new Error(`FreePi device login failed (${response.status}): ${error}`);
     }
     const data = await response.json();
+    // FreePi refuses to issue a token until the terms receipt is recorded for
+    // this sign-in session (POST /auth/consent). The CLI does this right after
+    // starting the device flow, before the first poll.
+    if (data?.session_id) {
+      const consent = await fetch(`${config.baseUrl}/auth/consent`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ session_id: data.session_id, consent_version: "4" }),
+      });
+      if (!consent.ok) {
+        const error = await consent.text().catch(() => "");
+        throw new Error(`FreePi consent failed (${consent.status}): ${error}`);
+      }
+    }
     return {
       device_code: data.session_id,
       user_code: data.user_code,
