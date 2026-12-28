@@ -49,6 +49,10 @@ export class FreePiExecutor extends BaseExecutor {
       headers["x-client-version"] = fp.version;
       headers["x-session-id"] = fp.sessionId;
       headers["x-turn-id"] = fp.turnId;
+      // "none" tells FreePi this call is made without the CLI's ad banner.
+      // Without it the server returns the "not viewing ads / abusing the
+      // service" refusal body in place of a real completion.
+      headers["x-ad-context"] = "none";
     }
     return headers;
   }
