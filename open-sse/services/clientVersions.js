@@ -1,12 +1,17 @@
 // Dynamic official-client versions for providers that gate inference on
-// the client release (Freecode's bundled opencode engine + Desktop build).
-// Note: 9Router Pro's FreePi executor resolves its own client version via
-// the authenticated /client-version endpoint, so no FreePi resolver here.
+// the client release (Freecode's bundled opencode engine + Desktop build,
+// FreePi CLI).
+// Note: 9Router Pro's FreePi executor also resolves its version via the
+// authenticated /client-version endpoint; this module supplies the
+// published-version floor (official changelog + npm) it must never
+// downgrade below, and the version for API-key connections, which have
+// no authenticated endpoint to ask.
 // A pinned version rots when upstream raises its minimum, so resolve the
 // newest published version, cache it for 6h, and fail open to the last
 // known / pinned version when the source is unreachable. Never downgrade
 // below the pinned fallback.
 export const FREECODE_OPENCODE_PINNED = "2.5.1";
+export const FREEPI_PINNED = "0.6.46";
 export const FREECODE_DESKTOP_PINNED = "0.1.0-rc.2045";
 
 const CACHE_MS = 6 * 60 * 60 * 1000;
@@ -15,6 +20,15 @@ const TIMEOUT_MS = 3000;
 function parseSemver(v) {
   const m = String(v || "").match(/^(\d+)\.(\d+)\.(\d+)$/);
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+export function maxClientVersion(a, b) {
+  const pa = parseSemver(a), pb = parseSemver(b);
+  if (!pa) return b;
+  if (!pb) return a;
+  for (let i = 0; i < 3; i++) {
+    if (pa[i] !== pb[i]) return pa[i] > pb[i] ? a : b;
+  }
+  return a;
 }
 function maxSemver(a, b) {
   const pa = parseSemver(a), pb = parseSemver(b);
@@ -97,6 +111,37 @@ const freecodeDesktop = makeResolver(FREECODE_DESKTOP_PINNED, async () => {
   const m = text.match(/^Version:\s*(\d+\.\d+\.\d+)~rc\.(\d+)/m);
   return m ? `${m[1]}-rc.${m[2]}` : null;
 }, parseRc, maxRc);
+
+// FreePi: newest version from the official changelog (can lead npm) and
+// npm dist-tag latest; take the higher of the two.
+const freepi = makeResolver(FREEPI_PINNED, async () => {
+  const candidates = [];
+  try {
+    const res = await fetchText("https://freepi.ai/changelog");
+    if (res.ok) {
+      const text = await res.text();
+      const m = text.match(/v(\d+\.\d+\.\d+)/);
+      if (m) candidates.push(m[1]);
+    }
+  } catch {}
+  try {
+    const res = await fetchText("https://registry.npmjs.org/free-pi-cli/latest", {
+      headers: { Accept: "application/json" },
+    });
+    if (res.ok) {
+      const data = await res.json().catch(() => null);
+      if (data?.version) candidates.push(String(data.version));
+    }
+  } catch {}
+  return candidates.reduce((acc, v) => maxSemver(acc, v), null);
+});
+
+export function freepiClientVersionSync() {
+  return freepi.sync();
+}
+export async function freepiClientVersion() {
+  return freepi.get();
+}
 
 export function freecodeDesktopVersionSync() {
   return freecodeDesktop.sync();

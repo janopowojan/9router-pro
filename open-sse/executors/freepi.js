@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { BaseExecutor } from "./base.js";
 import { PROVIDERS } from "../config/providers.js";
 import { proxyAwareFetch } from "../utils/proxyFetch.js";
+import { FREEPI_PINNED, freepiClientVersion, freepiClientVersionSync, maxClientVersion } from "../services/clientVersions.js";
 
 // FreePi free accounts authenticate with a ~90-day JWT from the device-login
 // flow and call api.freepi.ai with a small set of client-fingerprint headers.
@@ -17,7 +18,7 @@ import { proxyAwareFetch } from "../utils/proxyFetch.js";
 // and the default executor path.
 
 const FREEPI_API_BASE = "https://api.freepi.ai";
-const FREEPI_FALLBACK_VERSION = "0.6.45";
+const FREEPI_FALLBACK_VERSION = FREEPI_PINNED;
 const CLIENT_VERSION_TTL_MS = 60 * 1000;
 const clientVersionCache = new Map();
 
@@ -205,6 +206,12 @@ export class FreePiExecutor extends BaseExecutor {
       // /ads/impression by the click_token it returned from /ads/next.
       // Without this header the retry keeps getting ads_required.
       if (fp.adToken) headers["x-freepi-ad-token"] = fp.adToken;
+    } else {
+      // API-key lane has no authenticated /client-version to ask; send the
+      // newest published CLI version (dynamic resolver, pinned fallback),
+      // stashed by execute() as _freepiClientVersion on this credentials clone.
+      headers["x-client-version"] =
+        credentials?.providerSpecificData?._freepiClientVersion || freepiClientVersionSync();
     }
     return headers;
   }
@@ -213,6 +220,9 @@ export class FreePiExecutor extends BaseExecutor {
     const cached = clientVersionCache.get(token);
     if (cached && cached.expiresAt > Date.now()) return cached.version;
 
+    // Never downgrade below the newest published CLI release (ZamRouter
+    // v0.8.5 dynamic resolver); the authenticated endpoint can lag it.
+    const published = await freepiClientVersion().catch(() => FREEPI_FALLBACK_VERSION);
     try {
       const response = await proxyAwareFetch(`${FREEPI_API_BASE}/client-version`, {
         method: "GET",
@@ -221,14 +231,15 @@ export class FreePiExecutor extends BaseExecutor {
       }, proxyOptions);
       if (response.ok) {
         const data = await response.json();
-        const version = data?.latest || data?.version || data?.min || FREEPI_FALLBACK_VERSION;
+        const reported = data?.latest || data?.version || data?.min || FREEPI_FALLBACK_VERSION;
+        const version = maxClientVersion(published, reported);
         clientVersionCache.set(token, { version, expiresAt: Date.now() + CLIENT_VERSION_TTL_MS });
         return version;
       }
     } catch (error) {
       log?.debug?.("FREEPI", `client-version fetch failed: ${error?.message || error}`);
     }
-    return FREEPI_FALLBACK_VERSION;
+    return published;
   }
 
   async reportAd({ token, version, sessionId, turnId, signal, proxyOptions }) {
@@ -281,7 +292,15 @@ export class FreePiExecutor extends BaseExecutor {
 
   async execute({ model, body, stream, credentials, signal, log, proxyOptions = null, ...rest }) {
     if (!this.isOAuth(credentials)) {
-      return super.execute({ model, body, stream, credentials, signal, log, proxyOptions, ...rest });
+      const version = await freepiClientVersion().catch(() => FREEPI_FALLBACK_VERSION);
+      const creds = {
+        ...credentials,
+        providerSpecificData: {
+          ...(credentials?.providerSpecificData || {}),
+          _freepiClientVersion: version,
+        },
+      };
+      return super.execute({ model, body, stream, credentials: creds, signal, log, proxyOptions, ...rest });
     }
 
     const token = credentials.accessToken;
