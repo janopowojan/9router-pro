@@ -99,6 +99,9 @@ const PATTERN_THINKING = [
   { provider: "codebuddy-cn", pattern: "hy4-preview",  levels: ["high"] },
   // codebuddy-intl rides the same gateway catalog, so its deepseek levels match.
   { provider: "codebuddy-intl", pattern: "deepseek-v4*", levels: ["low", "high", "xhigh"] },
+  // M4 on the intl gateway: full effort ladder incl. max (forwarded as-is,
+  // not clamped to xhigh by the openai format default).
+  { provider: "codebuddy-intl", pattern: "minimax-m4", levels: ["low", "medium", "high", "xhigh", "max"] },
   // MiniMax Code (mcode) — adaptive effort via output_config.effort. M3.1
   // always thinks (no none); M3 is switchable with none/high only, per the
   // magpie static catalog. M2.7 pair falls through to the claude-adaptive
@@ -117,7 +120,7 @@ const isOpenAICompatibleNode = (provider) => String(provider || "").startsWith("
 
 // Returns valid thinking levels for a model, or null when the model has no reasoning.
 export function getThinkingLevels(provider, model) {
-  const normalizedProvider = provider === "ag" ? "antigravity" : provider;
+  const normalizedProvider = provider === "ag" ? "antigravity" : provider === "cbai" ? "codebuddy-intl" : provider;
   if (normalizedProvider === "kiro" && resolveKiroEffortPath(model) === null) return null;
   const caps = getCapabilitiesForModel(normalizedProvider, model);
   if (!caps.reasoning) return null;
