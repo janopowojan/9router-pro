@@ -4,6 +4,10 @@ Pro releases are tagged `v<upstream>-pro.<n>` (e.g. `v0.5.104-pro.2`) and
 published as GitHub releases in this repo. The dashboard's update checker
 follows these releases.
 
+## Unreleased
+
+- **Freecode provider (ported from ZamRouter)**: new built-in OAuth provider for freecode.sh sponsor-funded models (alias `fc/`, models `free`, `muse-ember`, `gemini-neon`). Browser authorization-code + PKCE sign-in with a DPoP-bound token (device-code grants are rejected by the inference gateway), Desktop machine/session registration so inference is not refused with `desktop_client_required`, dynamic Desktop/engine client versions resolved from the official release index with pinned fallbacks, `inference-progress` response-frame unwrapping, daily-allowance usage in the quota tracker, and a DPoP-signed connection test. The Pro FreePi executor (ad-gate handling) is unchanged.
+
 ## v0.5.109-pro.43
 
 - **Kryzen Team Free supply no longer cut by our own cap**: the community proxy's global daily token cap (300M/day) is now unlimited by default — the supplier controls quota on their own router, and a second cap in front of theirs only cut supply early. Per-IP anti-abuse limits stay (30/min, 1,000 requests/day, 10M tokens/day); set `KRYZEN_PROXY_DAY_TOKENS` to re-enable a global cap.

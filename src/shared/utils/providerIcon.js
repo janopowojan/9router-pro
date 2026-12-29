@@ -61,6 +61,8 @@ const HOST_TO_BRAND = {
   "anthropic.com": "anthropic",
   "inference.freepi.ai": "freepi",
   "freepi.ai": "freepi",
+  "api.freecode.sh": "freecode",
+  "freecode.sh": "freecode",
   "api.malibu.tech": "malibu",
   "malibu.tech": "malibu",
   "maikaverse.cv": "maikaverse",

@@ -24,6 +24,7 @@ import {
   classifyOAuthRefreshError,
 } from "./tokenRefresh/providers.js";
 import { refreshGoogleAiPlanToken } from "./googleAiPlanAuth.js";
+import { refreshFreecodeToken } from "./freecodeAuth.js";
 
 // Re-export all provider refresh functions (preserves public API for all consumers)
 export {
@@ -146,6 +147,7 @@ const REFRESH_HANDLERS = {
   antigravity: (c, log) => refreshGoogleToken(c.refreshToken, PROVIDERS.antigravity.clientId, PROVIDERS.antigravity.clientSecret, log),
   // DPoP-bound grant: the proof key lives in providerSpecificData.dpopJwk
   "google-ai-plan": (c, log) => refreshGoogleAiPlanToken(c, log),
+  freecode: (c, log) => refreshFreecodeToken(c, log),
   claude: (c, log) => refreshClaudeOAuthToken(c.refreshToken, log),
   codex: (c, log) => refreshCodexToken(c.refreshToken, log),
   chatgpt: (c, log) => refreshChatgptToken(c, log),

@@ -31,6 +31,7 @@ import {
 } from "@/lib/oauth/constants/oauth";
 import { buildClineHeaders } from "@/shared/utils/clineAuth";
 import { hasWebIdentityProbe, fetchWebIdentity } from "open-sse/services/webIdentity.js";
+import { freecodeApiHeaders } from "open-sse/services/freecodeAuth.js";
 
 // OAuth provider test endpoints
 const OAUTH_TEST_CONFIG = {
@@ -59,6 +60,16 @@ const OAUTH_TEST_CONFIG = {
     method: "GET",
     authHeader: "Authorization",
     authPrefix: "Bearer ",
+    refreshable: true,
+  },
+  freecode: {
+    // DPoP-bound token: probe needs a signed proof, not a Bearer header.
+    url: "https://api.freecode.sh/api/workspace/usage?view=today",
+    method: "GET",
+    authHeader: "Authorization",
+    authPrefix: "DPoP ",
+    buildHeaders: (connection, accessToken, url) =>
+      freecodeApiHeaders({ ...connection, accessToken }, "GET", url),
     refreshable: true,
   },
   github: {
@@ -298,7 +309,7 @@ async function refreshOAuthToken(connection) {
       return { accessToken: data.access_token, expiresIn: data.expires_in, refreshToken: data.refresh_token || refreshToken };
     }
 
-    if (provider === "codex" || provider === "grok-cli" || provider === "xai" || provider === "nous") {
+    if (provider === "codex" || provider === "grok-cli" || provider === "xai" || provider === "nous" || provider === "freecode") {
       return await refreshProviderCredentials(provider, connection, console);
     }
 
@@ -453,9 +464,11 @@ async function testOAuthConnection(connection, effectiveProxy = null) {
 
   try {
     const testUrl = config.buildUrl ? config.buildUrl(accessToken) : config.url;
-    const headers = config.noAuth
-      ? { ...config.extraHeaders }
-      : { [config.authHeader]: `${config.authPrefix}${accessToken}`, ...config.extraHeaders };
+    const headers = config.buildHeaders
+      ? { ...(await config.buildHeaders(connection, accessToken, testUrl)), ...config.extraHeaders }
+      : config.noAuth
+        ? { ...config.extraHeaders }
+        : { [config.authHeader]: `${config.authPrefix}${accessToken}`, ...config.extraHeaders };
     const fetchOpts = { method: config.method, headers };
     if (config.body) fetchOpts.body = config.body;
     const res = await fetchWithConnectionProxy(testUrl, fetchOpts, effectiveProxy);
@@ -478,9 +491,11 @@ async function testOAuthConnection(connection, effectiveProxy = null) {
       if (tokens) {
         const retryToken = config.useApiKey ? (tokens.apiKey || tokens.accessToken) : tokens.accessToken;
         const retryUrl = config.buildUrl ? config.buildUrl(retryToken) : testUrl;
-        const retryHeaders = config.noAuth
-          ? { ...config.extraHeaders }
-          : { [config.authHeader]: `${config.authPrefix}${retryToken}`, ...config.extraHeaders };
+        const retryHeaders = config.buildHeaders
+          ? { ...(await config.buildHeaders(connection, retryToken, retryUrl)), ...config.extraHeaders }
+          : config.noAuth
+            ? { ...config.extraHeaders }
+            : { [config.authHeader]: `${config.authPrefix}${retryToken}`, ...config.extraHeaders };
         const retryOpts = { method: config.method, headers: retryHeaders };
         if (config.body) retryOpts.body = config.body;
         const retryRes = await fetchWithConnectionProxy(retryUrl, retryOpts, effectiveProxy);

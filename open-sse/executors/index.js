@@ -43,6 +43,7 @@ import { OrcaRouterExecutor } from "./orcarouter.js";
 import { MistralExecutor } from "./mistral.js";
 import { KryzenTeamExecutor } from "./kryzen-team.js";
 import { FreePiExecutor } from "./freepi.js";
+import { FreecodeExecutor } from "./freecode.js";
 
 const executors = {
   antigravity: new AntigravityExecutor(),
@@ -96,6 +97,7 @@ const executors = {
   mistral: new MistralExecutor(),
   "kryzen-team": new KryzenTeamExecutor(),
   freepi: new FreePiExecutor(),
+  freecode: new FreecodeExecutor(),
   bedrock: new BedrockExecutor(),
   br: new BedrockExecutor(), // Alias for bedrock
   // Second Bedrock entry for xAI's Grok, which speaks OpenAI Chat Completions rather than the
@@ -158,3 +160,4 @@ export { DevinCliExecutor } from "./devin-cli.js";
 export { OrcaRouterExecutor } from "./orcarouter.js";
 export { MistralExecutor } from "./mistral.js";
 export { FreePiExecutor } from "./freepi.js";
+export { FreecodeExecutor } from "./freecode.js";

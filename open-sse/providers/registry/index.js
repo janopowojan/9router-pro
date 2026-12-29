@@ -173,6 +173,7 @@ import p176 from "./poenix.js";
 import p177 from "./qzgo.js";
 import p178 from "./regolo.js";
 import p179 from "./smartsproxy.js";
+import p180 from "./freecode.js";
 
 export default [
   p0,
@@ -347,4 +348,5 @@ export default [
   p177,
   p178,
   p179,
+  p180,
 ];

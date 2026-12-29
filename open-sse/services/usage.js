@@ -36,6 +36,7 @@ import { getMistralUsage } from "./usage/mistral.js";
 import { getSyntheticUsage } from "./usage/synthetic.js";
 import { getOpenAICompatibleUsage } from "./usage/openaiCompatible.js";
 import { getGoogleAiPlanUsage } from "./usage/google-ai-plan.js";
+import { getFreecodeUsage } from "./usage/freecode.js";
 import {
   getIflowUsage,
   getOllamaUsage,
@@ -94,6 +95,7 @@ const USAGE_HANDLERS = {
   mistral: (c) => getMistralUsage(c.apiKey || c.accessToken, c.proxyOptions),
   // OAuth WorkOS JWT (workos: prefix) or plain ClinePass API key — same usage-limits URL.
   clinepass: (c) => getClinepassUsage(c.accessToken, c.apiKey, c.proxyOptions),
+  freecode: (c) => getFreecodeUsage(c),
   // OpenAI-compatible aggregators: per-key quota via registry usage URLs.
   freepi: (c) => getOpenAICompatibleUsage(c.apiKey, c.provider, c.proxyOptions),
   malibu: (c) => getOpenAICompatibleUsage(c.apiKey, c.provider, c.proxyOptions),
