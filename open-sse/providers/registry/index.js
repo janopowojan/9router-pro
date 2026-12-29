@@ -176,8 +176,10 @@ import p179 from "./smartsproxy.js";
 import p180 from "./freecode.js";
 import pWorkbuddy from "./workbuddy.js";
 import pWorkbuddyCn from "./workbuddy-cn.js";
+import pBansos from "./bansos.js";
 
 export default [
+  pBansos,
   pWorkbuddy,
   pWorkbuddyCn,
   p0,

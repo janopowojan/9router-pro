@@ -6,6 +6,8 @@ follows these releases.
 
 ## Unreleased
 
+- **Bansos local-daemon provider (`bansos/`)**: built-in provider for a local `bansos-go` daemon (default `http://127.0.0.1:17070/v1`) with live model discovery (`passthroughModels` + `/v1/models` fetcher), distinct from the hosted `bansos-gratis` lane. The daemon side (jamesandrs/bansos-router-go) gained Zen egress proxy rotation: `egressProxies` pool with round-robin CONNECT tunnels over the raw ordered transport, park-on-429, and an optional `egressWarpRotateCmd` WARP cycle when no proxy remains (adapted from alztrk/opencode-ip-rotator).
+
 - **Codex namespace tools on CodeBuddy Intl**: Responses→Chat translation now flattens Codex `namespace` tool groups to flat aliases (`ns__tool`, hash-suffixed on collision) for `cbai/minimax-m4` and `deepseek-v4.1-flash(-sg)`, and restores `{namespace, name}` on the way back — streaming (incl. tool names split across chunks and parallel calls), non-streaming/SSE-to-JSON, custom tools (`apply_patch`), second-turn history and namespaced `tool_choice`. Scoped strictly to those provider/models; all other routes are unchanged. Adapted from pixelbrow720/9router-compat-patches.
 - **MiniMax-M4 on CodeBuddy Intl (`cbai/minimax-m4`)**: model added to the intl catalog with vision, 1M context and the gateway's 131072 output cap (direct MiniMax lane keeps its own 262144/`claude-adaptive` shape), plus the full effort ladder `low→max` so `max` is forwarded instead of being clamped to `xhigh`. Adapted from pixelbrow720/9router-compat-patches.
 
