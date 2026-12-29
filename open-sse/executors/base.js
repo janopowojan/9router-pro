@@ -6,6 +6,63 @@ import { dbg } from "../utils/debugLog.js";
 import { ANTHROPIC_API_VERSION, OPENAI_COMPAT_BASE, ANTHROPIC_COMPAT_BASE } from "../providers/shared.js";
 import { resolveOpenAICompatibleApiType } from "../services/provider.js";
 
+// Retry diagnostics: a status code alone rarely says WHY upstream failed — a
+// 502 body carries the edge's own error text ("bad gateway", a poisoned
+// upstream, a rejected session id). The response is discarded on a retry, so
+// its body is read here for the log line. Bounded by a byte cap AND a deadline
+// so a non-2xx stream that never terminates cannot stall the retry itself.
+const ERROR_BODY_SNIPPET_BYTES = Number(process.env.RETRY_ERROR_BODY_SNIPPET_BYTES) || 512;
+const ERROR_BODY_SNIPPET_TIMEOUT_MS = Number(process.env.RETRY_ERROR_BODY_SNIPPET_TIMEOUT_MS) || 1500;
+
+// Settle `promise` within `ms`, falling back to `fallback` on timeout/reject.
+function withinDeadline(promise, ms, fallback) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      () => { clearTimeout(timer); resolve(fallback); },
+    );
+  });
+}
+
+// One-line, whitespace-capped excerpt of an error body for the RETRY log.
+function clipSnippet(text, limitBytes) {
+  if (!text) return "";
+  const flat = String(text).replace(/\s+/g, " ").trim();
+  if (!flat) return "";
+  return flat.length > limitBytes ? `${flat.slice(0, limitBytes)}…` : flat;
+}
+
+async function readErrorBodySnippet(response, limitBytes = ERROR_BODY_SNIPPET_BYTES) {
+  if (!response) return "";
+  const body = response.body;
+  if (!body || typeof body.getReader !== "function") {
+    // No stream to walk — clone first so the original body stays readable.
+    if (typeof response.clone !== "function") return "";
+    const text = await withinDeadline(response.clone().text().catch(() => ""), ERROR_BODY_SNIPPET_TIMEOUT_MS, "");
+    return clipSnippet(text, limitBytes);
+  }
+
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let out = "";
+  let bytes = 0;
+  const deadline = Date.now() + ERROR_BODY_SNIPPET_TIMEOUT_MS;
+  try {
+    while (bytes < limitBytes) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
+      const chunk = await withinDeadline(reader.read(), remaining, { done: true });
+      if (chunk.done) break;
+      bytes += chunk.value.byteLength;
+      out += decoder.decode(chunk.value, { stream: true });
+    }
+  } catch { /* unreadable mid-body — log what we got */ } finally {
+    try { await reader.cancel(); } catch { /* already released */ }
+  }
+  return clipSnippet(out + decoder.decode(), limitBytes);
+}
+
 /**
  * BaseExecutor - Base class for provider executors
  */
@@ -123,7 +180,10 @@ export class BaseExecutor {
         if (dynamic != null) waitMs = dynamic;
       }
       retryAttemptsByUrl[urlIndex]++;
-      log?.debug?.("RETRY", `${reason} retry ${retryAttemptsByUrl[urlIndex]}/${attempts} after ${waitMs / 1000}s`);
+      // Read the failed body only once the retry is certain: the hook above may
+      // still veto, in which case the response goes back to the caller intact.
+      const bodySnippet = response ? await readErrorBodySnippet(response) : "";
+      log?.debug?.("RETRY", `${reason} retry ${retryAttemptsByUrl[urlIndex]}/${attempts} after ${waitMs / 1000}s${bodySnippet ? ` | body: ${bodySnippet}` : ""}`);
       // Cancellable sleep: if the client disconnects mid-wait, wake now and
       // skip the retry instead of holding the request (and its slot) for
       // the full delay, then firing upstream for nobody.
