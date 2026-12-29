@@ -25,6 +25,7 @@ import {
 } from "./tokenRefresh/providers.js";
 import { refreshGoogleAiPlanToken } from "./googleAiPlanAuth.js";
 import { refreshFreecodeToken } from "./freecodeAuth.js";
+import { refreshWorkbuddyToken, refreshWorkbuddyCnToken } from "./tokenRefresh/workbuddy.js";
 
 // Re-export all provider refresh functions (preserves public API for all consumers)
 export {
@@ -143,6 +144,10 @@ function vertexRefreshHandler(c, log) {
 }
 
 const REFRESH_HANDLERS = {
+  workbuddy: (c, log) => refreshWorkbuddyToken(c.refreshToken, log),
+  wb: (c, log) => refreshWorkbuddyToken(c.refreshToken, log),
+  "workbuddy-cn": (c, log) => refreshWorkbuddyCnToken(c.refreshToken, log),
+  wbcn: (c, log) => refreshWorkbuddyCnToken(c.refreshToken, log),
   "gemini-cli": (c, log) => refreshGoogleToken(c.refreshToken, PROVIDERS["gemini-cli"].clientId, PROVIDERS["gemini-cli"].clientSecret, log),
   antigravity: (c, log) => refreshGoogleToken(c.refreshToken, PROVIDERS.antigravity.clientId, PROVIDERS.antigravity.clientSecret, log),
   // DPoP-bound grant: the proof key lives in providerSpecificData.dpopJwk

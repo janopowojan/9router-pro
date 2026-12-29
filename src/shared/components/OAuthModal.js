@@ -324,6 +324,8 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
         "minimax-code-global",
         "nous",
         "mistral",
+        "workbuddy",
+        "workbuddy-cn",
         // Freecode is NOT here: it uses browser OAuth (authorization-code
         // + PKCE loopback) because device-code grants get a CLI session
         // that inference rejects with desktop_client_required.

@@ -44,8 +44,13 @@ import { MistralExecutor } from "./mistral.js";
 import { KryzenTeamExecutor } from "./kryzen-team.js";
 import { FreePiExecutor } from "./freepi.js";
 import { FreecodeExecutor } from "./freecode.js";
+import { WorkbuddyExecutor } from "./workbuddy.js";
 
 const executors = {
+  workbuddy: new WorkbuddyExecutor(),
+  wb: new WorkbuddyExecutor(),
+  "workbuddy-cn": new WorkbuddyExecutor("workbuddy-cn"),
+  wbcn: new WorkbuddyExecutor("workbuddy-cn"),
   antigravity: new AntigravityExecutor(),
   azure: new AzureExecutor(),
   claude: new ClaudeExecutor(),
@@ -161,3 +166,4 @@ export { OrcaRouterExecutor } from "./orcarouter.js";
 export { MistralExecutor } from "./mistral.js";
 export { FreePiExecutor } from "./freepi.js";
 export { FreecodeExecutor } from "./freecode.js";
+export { WorkbuddyExecutor } from "./workbuddy.js";

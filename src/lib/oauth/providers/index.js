@@ -35,6 +35,8 @@ import nous from "./nous.js";
 import mistral from "./mistral.js";
 import freepi from "./freepi.js";
 import freecode from "./freecode.js";
+import workbuddy from "./workbuddy.js";
+import workbuddyCn from "./workbuddy-cn.js";
 
 // Provider configurations
 const PROVIDERS = {
@@ -69,6 +71,8 @@ const PROVIDERS = {
   mistral,
   freepi,
   freecode,
+  workbuddy,
+  "workbuddy-cn": workbuddyCn,
 };
 
 export { PROVIDERS };

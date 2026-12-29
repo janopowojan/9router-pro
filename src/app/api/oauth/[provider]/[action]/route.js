@@ -277,6 +277,8 @@ export async function GET(request, { params }) {
         "glm",
         "nous",
         "freepi",
+        "workbuddy",
+        "workbuddy-cn",
       ];
       let deviceData;
       if (noPkceDeviceProviders.includes(provider)) {
@@ -580,7 +582,7 @@ export async function POST(request, { params }) {
       const resolvedVerifier = stored?.codeVerifier || codeVerifier || extraData?._qoderVerifier || null;
 
       // Providers that don't use PKCE for device code
-      const noPkceProviders = ["github", "kimi", "kimi-coding", "kilocode", "codebuddy-cn", "codebuddy-intl", "glm", "nous", "freepi"];
+      const noPkceProviders = ["github", "kimi", "kimi-coding", "kilocode", "codebuddy-cn", "codebuddy-intl", "glm", "nous", "freepi", "workbuddy", "workbuddy-cn"];
       let result;
       if (provider === "freepi") {
         // FreePi needs the server-side poll_secret issued with the session.

@@ -623,6 +623,10 @@ export function parseQuotaData(provider, data) {
 
       case "codebuddy-cn":
       case "codebuddy-intl":
+      // WorkBuddy (intl + CN) mirrors the CodeBuddy billing shape: refill packs
+      // plus one-shot bonus packs, same `recurring` semantics.
+      case "workbuddy":
+      case "workbuddy-cn":
         // CodeBuddy CN/Intl mix recurring refill packs ("Monthly"/"Weekly"/...)
         // with one-shot bonus packs ("Bonus Pack N"). Forward `recurring`
         // so the UI can show "Expires in" for bonus packs (whose resetAt is

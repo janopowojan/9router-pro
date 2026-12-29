@@ -17,6 +17,7 @@ import { resolveZedModels } from "open-sse/shared/zedAuth.js";
 import { resolveClineModels, resolveClinepassModels } from "open-sse/services/clinepassModels.js";
 import { NOUS_MODELS_URL, normalizeNousModels } from "open-sse/services/nous.js";
 import codexProvider from "open-sse/providers/registry/codex.js";
+import { WORKBUDDY_MODELS_CONFIG, WORKBUDDY_CN_MODELS_CONFIG } from "open-sse/services/workbuddyModels.js";
 
 const GEMINI_CLI_MODELS_URL = "https://cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels";
 
@@ -181,6 +182,8 @@ function buildQoderModelsResolver(providerId) {
 
 // Provider models endpoints configuration
 const PROVIDER_MODELS_CONFIG = {
+  workbuddy: WORKBUDDY_MODELS_CONFIG,
+  "workbuddy-cn": WORKBUDDY_CN_MODELS_CONFIG,
   freepi: {
     customResolver: async (connection) => {
       const isOAuth = connection.authType === "oauth" || (connection.accessToken && !connection.apiKey);

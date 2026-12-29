@@ -506,6 +506,12 @@ export const PROVIDER_CAPABILITIES = {
   },
 };
 
+// WorkBuddy serves Tencent models via OpenAI-compatible gateway with same
+// capabilities as codebuddy-cn (shared wire contract).
+PROVIDER_CAPABILITIES.workbuddy = PROVIDER_CAPABILITIES["codebuddy-cn"];
+PROVIDER_CAPABILITIES["workbuddy-cn"] = PROVIDER_CAPABILITIES["codebuddy-cn"];
+PROVIDER_CAPABILITIES.wb = PROVIDER_CAPABILITIES["codebuddy-cn"];
+
 // Qoder model capability table. The model ids are opaque (`dmodel`, `kmodel`,
 // `qmodel_38max`), so the name heuristics in PATTERN_CAPABILITIES match none of
 // them — without this table every Qoder model is reported text-only and an

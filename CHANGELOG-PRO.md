@@ -7,6 +7,7 @@ follows these releases.
 ## Unreleased
 
 - **Freecode provider (ported from ZamRouter)**: new built-in OAuth provider for freecode.sh sponsor-funded models (alias `fc/`, models `free`, `muse-ember`, `gemini-neon`). Browser authorization-code + PKCE sign-in with a DPoP-bound token (device-code grants are rejected by the inference gateway), Desktop machine/session registration so inference is not refused with `desktop_client_required`, dynamic Desktop/engine client versions resolved from the official release index with pinned fallbacks, `inference-progress` response-frame unwrapping, daily-allowance usage in the quota tracker, and a DPoP-signed connection test. The Pro FreePi executor (ad-gate handling) is unchanged.
+- **WorkBuddy provider (ported from 9router-patch)**: new built-in OAuth providers `workbuddy` (alias `wb`) and `workbuddy-cn` (alias `wbcn`) for Tencent WorkBuddy (www.workbuddy.ai / www.workbuddy.cn). Device-code OAuth via the plugin-auth protocol (`state?platform=CLI` → `token?state=`), token refresh through `/v2/plugin/auth/token/refresh` with the Tencent client header profile, live model roster from the authenticated `/v3/config` catalog, strict-stream + chat-history repair + competitor prompt sanitization in the executor, and quota via the billing meter endpoint. The CodeBuddy capability table is reused for these lanes.
 
 ## v0.5.109-pro.43
 

@@ -108,6 +108,7 @@ export async function refreshAccessToken(provider, refreshToken, credentials, lo
     const headers = {
       "Content-Type": bodyFormat === "json" ? "application/json" : "application/x-www-form-urlencoded",
       Accept: "application/json",
+      "Accept-Encoding": "identity",
       ...(profile.extraHeaders ? (profile.extraHeaders(credentials, config) || {}) : {}),
     };
     const response = await fetch(url, { method: "POST", headers, body });
@@ -211,6 +212,7 @@ export async function refreshGoogleToken(refreshToken, clientId, clientSecret, l
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
         Accept: "application/json",
+        "Accept-Encoding": "identity",
       },
       body: new URLSearchParams({
         grant_type: "refresh_token",

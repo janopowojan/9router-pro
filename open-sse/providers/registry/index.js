@@ -174,8 +174,12 @@ import p177 from "./qzgo.js";
 import p178 from "./regolo.js";
 import p179 from "./smartsproxy.js";
 import p180 from "./freecode.js";
+import pWorkbuddy from "./workbuddy.js";
+import pWorkbuddyCn from "./workbuddy-cn.js";
 
 export default [
+  pWorkbuddy,
+  pWorkbuddyCn,
   p0,
   p1,
   p2,
