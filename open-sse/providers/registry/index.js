@@ -177,8 +177,10 @@ import p180 from "./freecode.js";
 import pWorkbuddy from "./workbuddy.js";
 import pWorkbuddyCn from "./workbuddy-cn.js";
 import pBansos from "./bansos.js";
+import pDeepAI from "./deepai.js";
 
 export default [
+  pDeepAI,
   pBansos,
   pWorkbuddy,
   pWorkbuddyCn,

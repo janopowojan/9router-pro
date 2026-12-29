@@ -264,6 +264,17 @@ export const PROVIDER_CAPABILITIES = {
   minimax: {
     "MiniMax-M4": { tools: true, vision: true, reasoning: true, thinkingFormat: "claude-adaptive", thinkingCanDisable: false, contextWindow: 1000000, maxOutput: 262144 },
   },
+  // DeepAI's chat endpoint is text-only form-encoded prose: no vision input,
+  // no grounding/search tool and no reasoning channel (reasoning params are
+  // ignored upstream). Model-name patterns would otherwise advertise all
+  // three. Tool calling is real — the executor bridges it — so tools stays true.
+  deepai: Object.fromEntries(
+    [
+      "deepseek-v4.1-flash", "claude-haiku-5-5", "gpt-6-luna", "qwen3.8-flash",
+      "glm-5.3-flash", "tencent-hy3", "gemma-4", "gpt-oss-120b",
+      "llama-3.3-70b-instruct", "llama-3.1-8b-instant", "standard",
+    ].map((id) => [id, { vision: false, search: false, reasoning: false, tools: true }])
+  ),
   // M4 via the CodeBuddy intl gateway (cbai alias): OpenAI reasoning_effort
   // shape like the rest of the intl catalog, NOT the direct-MiniMax
   // claude-adaptive lane above — and the gateway's output cap is 131072,
@@ -555,6 +566,7 @@ PROVIDER_CAPABILITIES["qoder"] = {
 // the intl Qoder capability table verbatim (vision/reasoning/contextWindow).
 PROVIDER_CAPABILITIES["qoder-cn"] = PROVIDER_CAPABILITIES["qoder"];
 PROVIDER_CAPABILITIES.cbai = PROVIDER_CAPABILITIES["codebuddy-intl"];
+PROVIDER_CAPABILITIES.dai = PROVIDER_CAPABILITIES.deepai;
 PROVIDER_CAPABILITIES.cx = PROVIDER_CAPABILITIES.codex;
 PROVIDER_CAPABILITIES.dv = PROVIDER_CAPABILITIES["devin-cli"];
 PROVIDER_CAPABILITIES.devin = PROVIDER_CAPABILITIES["devin-cli"];

@@ -45,6 +45,7 @@ import { KryzenTeamExecutor } from "./kryzen-team.js";
 import { FreePiExecutor } from "./freepi.js";
 import { FreecodeExecutor } from "./freecode.js";
 import { WorkbuddyExecutor } from "./workbuddy.js";
+import { DeepAIExecutor } from "./deepai.js";
 
 const executors = {
   workbuddy: new WorkbuddyExecutor(),
@@ -103,6 +104,8 @@ const executors = {
   "kryzen-team": new KryzenTeamExecutor(),
   freepi: new FreePiExecutor(),
   freecode: new FreecodeExecutor(),
+  deepai: new DeepAIExecutor(),
+  dai: new DeepAIExecutor(), // Alias for deepai
   bedrock: new BedrockExecutor(),
   br: new BedrockExecutor(), // Alias for bedrock
   // Second Bedrock entry for xAI's Grok, which speaks OpenAI Chat Completions rather than the
@@ -167,3 +170,4 @@ export { MistralExecutor } from "./mistral.js";
 export { FreePiExecutor } from "./freepi.js";
 export { FreecodeExecutor } from "./freecode.js";
 export { WorkbuddyExecutor } from "./workbuddy.js";
+export { DeepAIExecutor } from "./deepai.js";
