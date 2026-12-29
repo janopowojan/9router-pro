@@ -11,10 +11,19 @@ const MEDIA_ONLY_ALIASES = {
 };
 
 const ALIAS_TO_PROVIDER_ID = { ...MEDIA_ONLY_ALIASES };
+// Two passes: canonical ids first, aliases second — an exact provider id
+// must win over another provider's alias (ascnd claims "bansos" in
+// aliases[], which otherwise hijacked every bansos/* request to ascnd;
+// same story for mmf vs mimo-free). Aliases keep working for prefixes
+// that are not themselves a provider id (bs/, bansos4/ -> ascnd).
 for (const entry of REGISTRY) {
   ALIAS_TO_PROVIDER_ID[entry.id] = entry.id;
-  if (entry.alias) ALIAS_TO_PROVIDER_ID[entry.alias] = entry.id;
-  for (const a of entry.aliases || []) ALIAS_TO_PROVIDER_ID[a] = entry.id;
+}
+for (const entry of REGISTRY) {
+  if (entry.alias && !(entry.alias in ALIAS_TO_PROVIDER_ID)) ALIAS_TO_PROVIDER_ID[entry.alias] = entry.id;
+  for (const a of entry.aliases || []) {
+    if (!(a in ALIAS_TO_PROVIDER_ID)) ALIAS_TO_PROVIDER_ID[a] = entry.id;
+  }
 }
 
 const BUILTIN_MODEL_ALIASES = {
