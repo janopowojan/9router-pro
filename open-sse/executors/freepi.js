@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { BaseExecutor } from "./base.js";
 import { PROVIDERS } from "../config/providers.js";
 import { proxyAwareFetch } from "../utils/proxyFetch.js";
@@ -10,7 +10,9 @@ import { proxyAwareFetch } from "../utils/proxyFetch.js";
 // carrying the "not viewing ads / abusing the service" refusal. Both are
 // sniffed out of the response, answered by fetching /ads/next and reporting
 // /ads/impression, then retried with the same session/turn ids and the token
-// the report returned.
+// the report returned. A connection that has been gated once reports its
+// impression up front from then on, so the refusal round-trip disappears
+// (FREEPI_PROACTIVE_AD=false turns that leg off; it fails open either way).
 // API-key connections keep using the existing inference.freepi.ai endpoint
 // and the default executor path.
 
@@ -54,6 +56,45 @@ function isAdGateText(text) {
   if (!text) return false;
   const lower = text.toLowerCase();
   return AD_GATE_MARKERS.some((marker) => lower.includes(marker));
+}
+
+// Reactive (gate → report → retry) pays for the refusal round-trip on every
+// request. Once a connection has been seen gated, its impression is reported
+// BEFORE the first upstream call instead, so the refusal never happens.
+// Fail-open: a pre-emptive token the server won't accept up front just leaves
+// the reactive path below in charge — the only cost is one extra ad report.
+const PROACTIVE_AD_ENABLED = process.env.FREEPI_PROACTIVE_AD !== "false";
+// connectionId -> { clean }. "clean" counts consecutive ungated responses that
+// ran WITHOUT a token: the gate has clearly stopped applying, so the flag is
+// dropped and the connection goes back to paying only when it is gated again.
+const GATED_CONNECTIONS = new Map();
+const GATED_CLEAN_LIMIT = Number(process.env.FREEPI_GATED_CLEAN_LIMIT) || 2;
+
+// Stable, non-reversible key for the gated-connection map: connectionId when
+// the caller has one, otherwise a digest of the session token — the map lives
+// for the whole process, so its keys must not be usable credentials.
+function gatedConnectionKey(credentials, token) {
+  const id = credentials?.connectionId;
+  if (typeof id === "string" && id.trim()) return id.trim();
+  return createHash("sha256").update(String(token || "")).digest("hex").slice(0, 32);
+}
+
+// What an ungated response says about a connection that was gated before:
+// with a token, the pre-emptive report worked and stays worth doing; without
+// one, the server served us anyway, so count it towards forgetting the flag.
+function settleGatedConnection({ key, gated, hadToken, log }) {
+  if (!gated) return;
+  if (hadToken) {
+    gated.clean = 0;
+    return;
+  }
+  gated.clean += 1;
+  if (gated.clean >= GATED_CLEAN_LIMIT) {
+    GATED_CONNECTIONS.delete(key);
+    log?.debug?.("FREEPI", `ad gate — connection served ${gated.clean}× clean without an ad report, dropping the proactive flag`);
+  } else {
+    log?.debug?.("FREEPI", `ad gate — connection clean ${gated.clean}/${GATED_CLEAN_LIMIT} without an ad report`);
+  }
 }
 
 // Walk the response body until a gate marker shows up or the sniff budget runs
@@ -249,14 +290,38 @@ export class FreePiExecutor extends BaseExecutor {
     const creds = { ...credentials, __freepiOAuth: meta };
     const args = { model, body, stream, credentials: creds, signal, log, proxyOptions, ...rest };
 
+    const key = gatedConnectionKey(credentials, token);
+    const gated = PROACTIVE_AD_ENABLED ? GATED_CONNECTIONS.get(key) : undefined;
+    if (gated && !signal?.aborted) {
+      log?.debug?.("FREEPI", "known ad-gated connection — reporting impression before the request");
+      const upFront = await this.reportAd({
+        token,
+        version,
+        sessionId: meta.sessionId,
+        turnId: meta.turnId,
+        signal,
+        proxyOptions,
+      });
+      if (upFront) {
+        meta.adToken = upFront;
+        log?.debug?.("FREEPI", "ad gate — sending request with x-freepi-ad-token (proactive)");
+      } else {
+        log?.debug?.("FREEPI", "ad gate — proactive ad report failed, sending request without token");
+      }
+    }
+
     const first = await super.execute(args);
 
     // The gate is a body, not a status: sniff it before the response is handed
     // on, otherwise the refusal streams through as a normal completion and the
     // impression below never gets a chance to run.
     const sniffed = await sniffAdGate(first.response, AD_GATE_SNIFF_BYTES);
-    if (!sniffed.gated) return { ...first, response: sniffed.response };
+    if (!sniffed.gated) {
+      settleGatedConnection({ key, gated, hadToken: !!meta.adToken, log });
+      return { ...first, response: sniffed.response };
+    }
 
+    if (PROACTIVE_AD_ENABLED) GATED_CONNECTIONS.set(key, { clean: 0 });
     log?.debug?.("FREEPI", "ad gate detected — reporting impression and retrying once");
     const adToken = await this.reportAd({
       token,
