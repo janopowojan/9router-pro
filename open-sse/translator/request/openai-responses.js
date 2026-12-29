@@ -13,13 +13,14 @@ import {
   coerceResponsesOutput,
 } from "../formats/responsesApi.js";
 import { ROLE, OPENAI_BLOCK, RESPONSES_ITEM } from "../schema/index.js";
+import { buildNamespaceLookup, isNamespaceToolScoped, serializeNamespaceToolMap } from "../concerns/toolNamespaces.js";
 
 const MAX_TOOL_NAME_LEN = 128;
 
 /**
  * Convert OpenAI Responses API request to OpenAI Chat Completions format
  */
-export function openaiResponsesToOpenAIRequest(model, body, stream, credentials) {
+export function openaiResponsesToOpenAIRequest(model, body, stream, credentials, translationOptions = {}) {
   if (!body.input) return body;
 
   const result = { ...body };
@@ -40,6 +41,25 @@ export function openaiResponsesToOpenAIRequest(model, body, stream, credentials)
 
   const inputItems = normalizeResponsesInput(body.input);
   if (!inputItems) return body;
+
+  // Namespace flattening (CodeBuddy Intl scoped models only): Codex namespace
+  // groups have no Chat equivalent, so children are renamed to flat aliases
+  // here and restored to {namespace, name} on the way back. The lookup rides
+  // along as translator-only metadata (extracted by chatCore, never sent
+  // upstream — the executor strips `_`-prefixed keys).
+  const namespaceScoped = isNamespaceToolScoped(translationOptions?.provider, model);
+  let namespaceCtx = null;
+  if (namespaceScoped) {
+    const prescanTools = [...(Array.isArray(body.tools) ? body.tools : [])];
+    const historyNames = new Set();
+    for (const item of inputItems) {
+      if (item?.type === RESPONSES_ITEM.ADDITIONAL_TOOLS && Array.isArray(item.tools)) prescanTools.push(...item.tools);
+      if ((item?.type === RESPONSES_ITEM.FUNCTION_CALL || item?.type === RESPONSES_ITEM.CUSTOM_TOOL_CALL) && !item.namespace && item.name) {
+        historyNames.add(item.name);
+      }
+    }
+    namespaceCtx = buildNamespaceLookup(prescanTools, historyNames);
+  }
 
   // Extract reasoning text from summary[].text (encrypted_content is continuity-only)
   const extractReasoningText = (item) => {
@@ -113,7 +133,12 @@ export function openaiResponsesToOpenAIRequest(model, body, stream, credentials)
       }
       // Skip items with empty/missing name — Codex/OpenAI reject nameless tool calls (#444)
       if (!item.name || typeof item.name !== "string" || item.name.trim() === "") continue;
-      if (itemType === RESPONSES_ITEM.CUSTOM_TOOL_CALL) customToolNames.add(item.name);
+      // Second turn: a namespaced call in history must go back upstream under
+      // the same flat alias its declaration was flattened to.
+      const wireName = namespaceCtx && item.namespace
+        ? namespaceCtx.alias(item.namespace, item.name)
+        : item.name;
+      if (itemType === RESPONSES_ITEM.CUSTOM_TOOL_CALL) customToolNames.add(wireName);
       const toolInput = itemType === RESPONSES_ITEM.CUSTOM_TOOL_CALL
         ? { input: typeof item.input === "string" ? item.input : JSON.stringify(item.input ?? "") }
         : item.arguments;
@@ -121,7 +146,7 @@ export function openaiResponsesToOpenAIRequest(model, body, stream, credentials)
         id: item.call_id,
         type: OPENAI_BLOCK.FUNCTION,
         function: {
-          name: item.name,
+          name: wireName,
           arguments: typeof toolInput === "string" ? toolInput : JSON.stringify(toolInput ?? {})
         }
       });
@@ -182,8 +207,26 @@ export function openaiResponsesToOpenAIRequest(model, body, stream, credentials)
     ...(Array.isArray(body.tools) ? body.tools : []),
     ...additionalTools,
   ];
-  if (responseTools.length > 0) {
-    result.tools = responseTools
+  // Scoped namespace flattening: expand each group into flat function/custom
+  // declarations under their aliases (the map below then handles them like
+  // any other Responses tool, incl. custom-tool metadata).
+  const wireTools = namespaceCtx ? responseTools.flatMap((tool) => {
+    if (tool?.type !== "namespace") return [tool];
+    if (!tool.name || !Array.isArray(tool.tools)) return [];
+    return tool.tools
+      .filter((child) => (child?.function?.name || child?.name) && ["function", "custom"].includes(child.type))
+      .map((child) => {
+        const inner = child.function || child;
+        return {
+          ...inner,
+          type: child.type,
+          name: namespaceCtx.alias(tool.name, inner.name),
+          description: [tool.description, inner.description].filter(Boolean).join("\n"),
+        };
+      });
+  }) : responseTools;
+  if (wireTools.length > 0) {
+    result.tools = wireTools
       .map(tool => {
         // Already in Chat Completions format: { type: "function", function: { name, ... } }
         if (tool.function) return tool;
@@ -230,6 +273,13 @@ export function openaiResponsesToOpenAIRequest(model, body, stream, credentials)
       .filter(Boolean);
   }
   if (customToolNames.size > 0) result._customToolNames = [...customToolNames];
+  if (namespaceCtx?.lookup.size > 0) {
+    result._namespaceToolMap = serializeNamespaceToolMap(namespaceCtx.lookup);
+    const choice = body.tool_choice;
+    if (choice?.type === "function" && choice.name && choice.namespace) {
+      result.tool_choice = { type: "function", function: { name: namespaceCtx.alias(choice.namespace, choice.name) } };
+    }
+  }
 
   // Cleanup Responses API specific fields
   // Map Responses-only max_output_tokens to Chat max_tokens (avoid leaking unknown field upstream)

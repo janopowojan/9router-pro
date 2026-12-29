@@ -9,6 +9,7 @@ import { buildUsage } from "../concerns/usage.js";
 import { fallbackToolCallId } from "../concerns/toolCall.js";
 import { reasoningDelta, extractReasoningText } from "../concerns/reasoning.js";
 import { ROLE, OPENAI_BLOCK, RESPONSES_ITEM, OPENAI_FINISH, MODEL_FALLBACK } from "../schema/index.js";
+import { resolveNamespaceEntry, toNamespaceToolMap } from "../concerns/toolNamespaces.js";
 
 /**
  * Translate OpenAI chunk to Responses API events
@@ -47,10 +48,61 @@ function toResponsesUsage(usage) {
   return responseUsage;
 }
 
+// Scoped namespace tools: an upstream may split a flat alias across chunks
+// ("second__" + "check"). Hold each call's pieces until the accumulated name
+// is a known alias (or provably not a prefix of one), then hand the translator
+// one merged piece — argument bytes still flow through funcArgsBuf untouched.
+function bufferNamespaceChunk(chunk, state) {
+  const map = toNamespaceToolMap(state.namespaceToolMap);
+  if (!map) return chunk;
+  const choice = chunk?.choices?.[0];
+  const delta = choice?.delta;
+  if (!choice || (!delta?.tool_calls?.length && !choice.finish_reason)) return chunk;
+  state.nsPending ??= new Map();
+  state.nsSent ??= new Set();
+  const isAliasPrefix = (name) => [...map.keys()].some((alias) => alias !== name && alias.startsWith(name));
+  const ready = [];
+  for (const part of delta?.tool_calls || []) {
+    const index = part.index ?? 0;
+    if (state.nsSent.has(index)) { ready.push(part); continue; }
+    const old = state.nsPending.get(index) || { index, type: "function", function: { name: "", arguments: "" } };
+    if (part.id) old.id = part.id;
+    const piece = part.function?.name;
+    if (piece && piece !== old.function.name) old.function.name += piece;
+    old.function.arguments += part.function?.arguments || "";
+    state.nsPending.set(index, old);
+    const nameDone = old.function.name && (map.has(old.function.name) || !isAliasPrefix(old.function.name));
+    if (old.id && nameDone && old.function.arguments.length) {
+      ready.push(old);
+      state.nsSent.add(index);
+      state.nsPending.delete(index);
+    }
+  }
+  if (choice.finish_reason && state.nsPending.size) {
+    ready.push(...state.nsPending.values());
+    state.nsPending.clear();
+  }
+  const untouched = ready.length === (delta.tool_calls?.length || 0) && ready.every((r, i) => r === delta.tool_calls[i]);
+  if (untouched) return chunk;
+  if (!ready.length && !delta.content && !choice.finish_reason) return null;
+  return { ...chunk, choices: [{ ...choice, delta: { ...delta, tool_calls: ready } }] };
+}
+
 export function openaiToOpenAIResponsesResponse(chunk, state) {
   if (!chunk) {
+    if (state.nsPending?.size) {
+      const flushed = openaiToOpenAIResponsesResponse(
+        { choices: [{ index: 0, delta: { tool_calls: [...state.nsPending.values()] }, finish_reason: "tool_calls" }] },
+        state
+      );
+      return [...(flushed || []), ...flushEvents(state)];
+    }
     return flushEvents(state);
   }
+
+  const buffered = bufferNamespaceChunk(chunk, state);
+  if (!buffered) return [];
+  chunk = buffered;
 
   // Capture usage before the choices guard: OpenAI may send it in a trailer
   // whose choices array is empty.
@@ -352,6 +404,7 @@ function emitToolCall(state, emit, tc) {
     state.funcItemAdded[tcIdx] = true;
     const custom = isCustomTool(state, state.funcNames[tcIdx]);
 
+    const nsAdded = resolveNamespaceEntry(state.namespaceToolMap, state.funcNames[tcIdx]);
     emit("response.output_item.added", {
       type: "response.output_item.added",
       output_index: tcIdx,
@@ -360,7 +413,7 @@ function emitToolCall(state, emit, tc) {
         type: custom ? RESPONSES_ITEM.CUSTOM_TOOL_CALL : RESPONSES_ITEM.FUNCTION_CALL,
         ...(custom ? { input: "" } : { arguments: "" }),
         call_id: callId,
-        name: state.funcNames[tcIdx] || ""
+        ...(nsAdded ? { name: nsAdded.name, namespace: nsAdded.namespace } : { name: state.funcNames[tcIdx] || "" })
       }
     });
   }
@@ -413,12 +466,13 @@ function closeToolCall(state, emit, idx) {
       });
     }
 
+    const nsDone = resolveNamespaceEntry(state.namespaceToolMap, state.funcNames[idx]);
     const item = {
       id: `${custom ? "ctc" : "fc"}_${callId}`,
       type: custom ? RESPONSES_ITEM.CUSTOM_TOOL_CALL : RESPONSES_ITEM.FUNCTION_CALL,
       ...(custom ? { input: extractCustomToolInput(args) } : { arguments: args }),
       call_id: callId,
-      name: state.funcNames[idx] || ""
+      ...(nsDone ? { name: nsDone.name, namespace: nsDone.namespace } : { name: state.funcNames[idx] || "" })
     };
 
     emit("response.output_item.done", {

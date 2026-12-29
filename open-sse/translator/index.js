@@ -100,6 +100,9 @@ export function translateRequest(sourceFormat, targetFormat, model, body, stream
 
   const translationOptions = {
     preserveCacheControl: targetFormat === FORMATS.OPENAI && !!PROVIDERS[provider]?.quirks?.preserveCacheControl,
+    // Scoped translator behaviors (e.g. CodeBuddy namespace tool flattening)
+    // key off the target provider; request translators otherwise never see it.
+    provider,
   };
 
   // If same format, skip translation steps
@@ -301,6 +304,7 @@ export function initState(sourceFormat) {
       funcArgsDone: {},
       funcItemDone: {},
       customToolNames: new Set(),
+      namespaceToolMap: null,
       // Chat Completions usage for response.completed. Not state.usage: other translators in
       // the same pipeline overwrite that in their own shapes.
       responsesUsage: null,
