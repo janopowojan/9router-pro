@@ -1,6 +1,11 @@
 // Caveman intensity-level prompts injected into system message to reduce output tokens.
 // Adapted from caveman skill (https://github.com/JuliusBrussee/caveman).
 
+// Brief Mode sentinel: a per-model/per-key brief level of "off" disables the
+// Caveman injector for that scope entirely (even when the global Caveman
+// setting is on). Weak free models otherwise parrot SHARED_EXAMPLES verbatim.
+export const BRIEF_OFF_LEVEL = "off";
+
 export const CAVEMAN_LEVELS = {
   LITE: "lite",
   FULL: "full",

@@ -27,6 +27,12 @@ describe("selectBriefLevel — precedence", () => {
     assert.equal(selectBriefLevel({ global: "banana", byKey: {}, byModel: {} }, {}), null);
     assert.equal(selectBriefLevel(null, {}), null);
   });
+
+  it('"off" is a valid level that wins per-model (disables Caveman for that scope)', () => {
+    const offData = { global: "full", byKey: {}, byModel: { "dai/qwen3.8-flash": "off" } };
+    assert.equal(selectBriefLevel(offData, { requestedModel: "dai/qwen3.8-flash" }), "off");
+    assert.equal(selectBriefLevel(offData, { requestedModel: "other-model" }), "full");
+  });
 });
 
 describe("mergeDayStats — aggregation", () => {

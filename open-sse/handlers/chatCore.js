@@ -346,7 +346,7 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
   // Caveman: inject terse-style system prompt. Brief Mode (Pro): a
   // per-model / per-key / global brief level overrides the global
   // Caveman settings for this request when one is set.
-  const effectiveCavemanLevel = briefLevel || (cavemanEnabled ? cavemanLevel : null);
+  const effectiveCavemanLevel = briefLevel === "off" ? null : (briefLevel || (cavemanEnabled ? cavemanLevel : null));
   if (tokenSaverEnabled && effectiveCavemanLevel) {
     injectCaveman(translatedBody, finalFormat, effectiveCavemanLevel);
     xf.push(briefLevel ? `brief ${briefLevel}` : `caveman ${effectiveCavemanLevel}`);

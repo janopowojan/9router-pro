@@ -7,10 +7,10 @@
 // A resolved level overrides the global Caveman settings for that
 // request; no entry → the global settings apply exactly as before.
 import { makeKv } from "../helpers/kvStore.js";
-import { CAVEMAN_LEVELS } from "../../../../open-sse/rtk/cavemanPrompts.js";
+import { CAVEMAN_LEVELS, BRIEF_OFF_LEVEL } from "../../../../open-sse/rtk/cavemanPrompts.js";
 
 const kv = makeKv("briefMode");
-const VALID_LEVELS = new Set(Object.values(CAVEMAN_LEVELS));
+const VALID_LEVELS = new Set([...Object.values(CAVEMAN_LEVELS), BRIEF_OFF_LEVEL]);
 
 export function isValidBriefLevel(level) {
   return typeof level === "string" && VALID_LEVELS.has(level);
