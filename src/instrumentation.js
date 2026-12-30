@@ -22,6 +22,9 @@ export async function register() {
     const { startMaintenanceScheduler } = await import("@/lib/db/maintenance.js");
     startMaintenanceScheduler();
 
+    const { startWorkbuddyCheckinScheduler } = await import("@/lib/workbuddy/checkin.js");
+    startWorkbuddyCheckinScheduler();
+
     // Loud startup warning when at-rest credential encryption is off:
     // without PRO_CREDENTIAL_KEY, provider credentials are stored in
     // plaintext. Never log the key itself — only whether it is configured.

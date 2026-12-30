@@ -59,6 +59,10 @@ const DEFAULT_SETTINGS = {
   samlAttributeName: "name",
   autoBackupEnabled: true,
   autoBackupKeep: 7,
+  // WorkBuddy daily check-in (claims free credits on workbuddy /
+  // workbuddy-cn connections). Opt-in: it performs a write against the
+  // upstream account on a schedule.
+  workbuddyCheckinEnabled: false,
   lastBackupAt: null,
   enableObservability: true,
   observabilityMaxRecords: 5000,

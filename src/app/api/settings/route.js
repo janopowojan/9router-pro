@@ -34,7 +34,7 @@ const PROTECTED_SETTING_KEYS = ["password", "passwordMustChange", "tokenVersion"
 // (`=== true`), and dbMaintenance.retentionDays:null clamps to a 1-day prune.
 const BOOLEAN_SETTING_KEYS = [
   "cloudEnabled", "tunnelEnabled", "tailscaleEnabled", "requireLogin",
-  "requireApiKey", "tunnelDashboardAccess", "autoBackupEnabled",
+  "requireApiKey", "tunnelDashboardAccess", "autoBackupEnabled", "workbuddyCheckinEnabled",
   "enableObservability", "outboundProxyEnabled", "rtkEnabled",
   "headroomEnabled", "headroomCompressUserMessages", "cavemanEnabled",
   "ponytailEnabled", "reaEnabled", "pxpipeEnabled", "pxpipeAutoInstall",
