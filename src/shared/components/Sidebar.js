@@ -21,6 +21,7 @@ const COMBINED_WEB_ITEM = { id: "web", label: "Web Fetch & Search", icon: "trave
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: "dashboard", color: "#E879F9" },
+  { href: "/dashboard/basic-chat", label: "Chat", icon: "chat", color: "#F472B6" },
   { href: "/dashboard/endpoint", label: "Endpoint & Key", icon: "api", color: "#A78BFA" },
   { href: "/dashboard/providers", label: "Providers", icon: "dns", color: "#60A5FA" },
   { href: "/dashboard/combos", label: "Combos", icon: "layers", color: "#F472B6" },
