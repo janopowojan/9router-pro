@@ -1334,7 +1334,7 @@ export default function ProfilePage() {
         <Card>
           <div className="flex items-center gap-3 mb-4">
             <div className="size-10 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0">
-              <span className="material-symbols-outlined text-[20px]">how_to_reg</span>
+              <span className="material-symbols-outlined text-[20px]">check_circle</span>
             </div>
             <h3 className="text-base sm:text-lg font-semibold">WorkBuddy daily check-in</h3>
           </div>
