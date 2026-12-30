@@ -38,6 +38,7 @@ import { getSyntheticUsage } from "./usage/synthetic.js";
 import { getOpenAICompatibleUsage } from "./usage/openaiCompatible.js";
 import { getGoogleAiPlanUsage } from "./usage/google-ai-plan.js";
 import { getFreecodeUsage } from "./usage/freecode.js";
+import { getAntSeedUsage } from "./usage/antseed.js";
 import {
   getIflowUsage,
   getOllamaUsage,
@@ -99,6 +100,7 @@ const USAGE_HANDLERS = {
   // OAuth WorkOS JWT (workos: prefix) or plain ClinePass API key — same usage-limits URL.
   clinepass: (c) => getClinepassUsage(c.accessToken, c.apiKey, c.proxyOptions),
   freecode: (c) => getFreecodeUsage(c),
+  antseed: () => getAntSeedUsage(),
   // OpenAI-compatible aggregators: per-key quota via registry usage URLs.
   freepi: (c) => getOpenAICompatibleUsage(c.apiKey, c.provider, c.proxyOptions),
   malibu: (c) => getOpenAICompatibleUsage(c.apiKey, c.provider, c.proxyOptions),

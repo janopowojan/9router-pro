@@ -62,6 +62,7 @@ const OAUTH_TEST_CONFIG = {
     authPrefix: "Bearer ",
     refreshable: true,
   },
+  antseed: { url: "http://127.0.0.1:8377/v1/models", method: "GET", authHeader: "Authorization", authPrefix: "Bearer ", refreshable: false },
   freecode: {
     // DPoP-bound token: probe needs a signed proof, not a Bearer header.
     url: "https://api.freecode.sh/api/workspace/usage?view=today",

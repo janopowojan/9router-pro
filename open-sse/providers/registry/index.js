@@ -178,8 +178,10 @@ import pWorkbuddy from "./workbuddy.js";
 import pWorkbuddyCn from "./workbuddy-cn.js";
 import pBansos from "./bansos.js";
 import pDeepAI from "./deepai.js";
+import pAntSeed from "./antseed.js";
 
 export default [
+  pAntSeed,
   pDeepAI,
   pBansos,
   pWorkbuddy,

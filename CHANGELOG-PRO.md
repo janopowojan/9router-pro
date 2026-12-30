@@ -6,6 +6,8 @@ follows these releases.
 
 ## Unreleased
 
+- **AntSeed Free (`as/*`)**: accountless provider for a local AntSeed buyer proxy (`http://127.0.0.1:8378/v1/chat/completions`, model discovery at `:8377/v1/models`) with the ZamRouter seed catalog — 29 free models mapped to seller upstream ids (`<seller>@<model>` via `upstreamModelId`), daily free allowance surfaced in the quota tracker from the buyer's peer `freeTier` bases minus local 24h usage. Ported from Nizam169/zamrouter.
+
 - **DeepAI Free (`dai/*`)**: accountless deepai.org provider (11 models incl. `deepseek-v4.1-flash`, `glm-5.3-flash`) via the per-request reversed-MD5 `tryit-…` signature endpoint — no account, email or captcha. Text-only upstream (vision/search/reasoning advertised off in capabilities); tool calling bridged through the shared web-cookie tool bridge (prompt-encoded OpenAI tools, fenced replies parsed back to `tool_calls`, stream + non-stream). Ported from serenhope/9router's removed DeepAI Free provider; endpoint re-verified live.
 
 - **Bansos local-daemon provider (`bansos/`)**: built-in provider for a local `bansos-go` daemon (default `http://127.0.0.1:17070/v1`) with live model discovery (`passthroughModels` + `/v1/models` fetcher), distinct from the hosted `bansos-gratis` lane. The daemon side (jamesandrs/bansos-router-go) gained Zen egress proxy rotation: `egressProxies` pool with round-robin CONNECT tunnels over the raw ordered transport, park-on-429, and an optional `egressWarpRotateCmd` WARP cycle when no proxy remains (adapted from alztrk/opencode-ip-rotator).
