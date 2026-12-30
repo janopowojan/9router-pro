@@ -49,7 +49,7 @@ export async function POST(req) {
         return NextResponse.json({ error: { code: "not_found", message: "Connection not found." } }, { status: 404, headers: HEADERS });
       }
       if (!CHECKIN_PROVIDERS.includes(canonicalCheckinProvider(conn.provider))) {
-        return NextResponse.json({ error: { code: "unsupported_provider", message: "Check-in is only available for WorkBuddy connections." } }, { status: 400, headers: HEADERS });
+        return NextResponse.json({ error: { code: "unsupported_provider", message: "Check-in is only available for WorkBuddy/CodeBuddy connections." } }, { status: 400, headers: HEADERS });
       }
       const record = await runCheckinForConnection(conn);
       return NextResponse.json({ success: true, results: [publicRecord(record)] }, { headers: HEADERS });

@@ -1342,7 +1342,7 @@ export default function ProfilePage() {
             <div>
               <p className="font-medium text-sm sm:text-base">Auto check-in</p>
               <p className="text-xs sm:text-sm text-text-muted">
-                Claim daily credits on every active WorkBuddy / WorkBuddy CN connection (checked about every 5 hours, idempotent).
+                Claim daily credits on every active WorkBuddy / CodeBuddy connection (checked about every 5 hours, idempotent).
               </p>
             </div>
             <Toggle

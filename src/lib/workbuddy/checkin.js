@@ -11,7 +11,8 @@
 //
 // The upstream script targets copilot.tencent.com (CodeBuddy CN host); here
 // the host comes from each provider's registry entry, like the usage
-// handler in open-sse/services/usage/workbuddy.js.
+// handler in open-sse/services/usage/workbuddy.js. CodeBuddy intl/CN speak
+// the same billing-meter protocol, so they are covered by the same port.
 //
 // Scheduler shape mirrors autoBackup: one timer chain per process, a
 // startup delay, hourly checks, unref'd timers. The upstream runs 3 slots a
@@ -26,11 +27,18 @@ import { PROVIDERS } from "open-sse/providers/index.js";
 
 const kv = makeKv("workbuddy-checkin");
 
-export const CHECKIN_PROVIDERS = ["workbuddy", "workbuddy-cn"];
-const PROVIDER_ALIASES = { wb: "workbuddy", wbcn: "workbuddy-cn" };
+// WorkBuddy and CodeBuddy (intl + CN) share Tencent's billing-meter API;
+// the check-in endpoints exist on all four hosts (verified: unauthenticated
+// POST → 401 invalid_token vs 404 for unknown routes). Whether the daily
+// activity is active for a given account is reported per connection
+// (INACTIVE is a normal result, not an error).
+export const CHECKIN_PROVIDERS = ["workbuddy", "workbuddy-cn", "codebuddy-intl", "codebuddy-cn"];
+const PROVIDER_ALIASES = { wb: "workbuddy", wbcn: "workbuddy-cn", cbai: "codebuddy-intl", cb: "codebuddy-cn" };
 const FALLBACK_HOSTS = {
   workbuddy: "https://www.workbuddy.ai",
   "workbuddy-cn": "https://www.workbuddy.cn",
+  "codebuddy-intl": "https://www.codebuddy.ai",
+  "codebuddy-cn": "https://copilot.tencent.com",
 };
 
 const REQUEST_TIMEOUT_MS = 20_000;
@@ -97,7 +105,7 @@ async function postJson(fetchFn, url, headers) {
 export async function runCheckin({ provider, token, fetchFn = fetch, logger = console } = {}) {
   const canonical = canonicalCheckinProvider(provider);
   const host = checkinHost(canonical);
-  if (!host) return { result: "ERROR", ok: false, report: `Unknown WorkBuddy provider: ${provider}` };
+  if (!host) return { result: "ERROR", ok: false, report: `Unknown check-in provider: ${provider}` };
   if (!token) return { result: "AUTH", ok: false, report: "No access token available for this connection" };
 
   const headers = { ...providerHeaders(canonical), Authorization: `Bearer ${token}` };

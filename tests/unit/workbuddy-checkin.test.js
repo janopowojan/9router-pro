@@ -41,8 +41,12 @@ describe("workbuddy check-in host/provider mapping", () => {
   it("maps aliases and registry hosts", () => {
     expect(canonicalCheckinProvider("wb")).toBe("workbuddy");
     expect(canonicalCheckinProvider("wbcn")).toBe("workbuddy-cn");
+    expect(canonicalCheckinProvider("cbai")).toBe("codebuddy-intl");
+    expect(canonicalCheckinProvider("cb")).toBe("codebuddy-cn");
     expect(checkinHost("workbuddy")).toBe("https://www.workbuddy.ai");
     expect(checkinHost("workbuddy-cn")).toBe("https://www.workbuddy.cn");
+    expect(checkinHost("codebuddy-intl")).toBe("https://www.codebuddy.ai");
+    expect(checkinHost("codebuddy-cn")).toBe("https://copilot.tencent.com");
   });
 });
 
@@ -129,10 +133,11 @@ describe("runCheckin", () => {
 });
 
 describe("runAllCheckins", () => {
-  it("only touches active WorkBuddy OAuth connections and notifies on claim", async () => {
+  it("only touches active WorkBuddy/CodeBuddy OAuth connections and notifies on claim", async () => {
     const notify = vi.fn(async () => ({}));
     const fetchFn = fetchQueue([
       { body: STATUS({ active: true, today_checked_in: true, streak_days: 1 }) },
+      { body: STATUS({ active: false }) },
     ]);
     const records = await runAllCheckins({
       fetchFn,
@@ -145,11 +150,15 @@ describe("runAllCheckins", () => {
         { id: "2", provider: "codex", authType: "oauth", isActive: true, name: "b" },
         { id: "3", provider: "workbuddy", authType: "apikey", isActive: true, name: "c" },
         { id: "4", provider: "workbuddy-cn", authType: "oauth", isActive: false, name: "d" },
+        { id: "5", provider: "cbai", authType: "oauth", isActive: true, name: "e" },
       ],
     });
-    expect(records).toHaveLength(1);
+    expect(records).toHaveLength(2);
     expect(records[0].provider).toBe("workbuddy");
     expect(records[0].result).toBe("ALREADY");
+    expect(records[1].provider).toBe("codebuddy-intl");
+    expect(records[1].result).toBe("INACTIVE");
+    expect(fetchFn.calls[1].url).toBe("https://www.codebuddy.ai/v2/billing/meter/checkin-activity-status");
     expect(notify).not.toHaveBeenCalled(); // ALREADY is not news
   });
 });
