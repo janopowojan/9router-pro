@@ -1044,6 +1044,28 @@ export default function ProviderDetailPage() {
     }
   };
 
+  // Per-connection proxy pool: null = inherit provider-level, "__none__" =
+  // explicit DIRECT, otherwise that pool id for this key only.
+  const handleUpdateConnectionProxyPool = async (id, proxyPoolId) => {
+    try {
+      const res = await fetch(`/api/providers/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ proxyPoolId }),
+      });
+      if (res.ok) {
+        setConnections(prev => prev.map(c => c.id === id
+          ? { ...c, providerSpecificData: { ...(c.providerSpecificData || {}), proxyPoolId } }
+          : c));
+      } else {
+        notify.error("Failed to update connection proxy pool.");
+      }
+    } catch (error) {
+      console.log("Error updating connection proxy pool:", error);
+      notify.error("Failed to update connection proxy pool.");
+    }
+  };
+
   const handleSwapPriority = async (index1, index2) => {
     if (index2 < 0 || index2 >= connections.length) return;
     // Optimistic update: swap rows AND their priority values, so the
@@ -1143,6 +1165,7 @@ export default function ProviderDetailPage() {
                 onToggleActive={(isActive) => handleUpdateConnectionStatus(conn.id, isActive)}
                 providerProxyPoolId={providerProxyPoolId}
                 providerProxyRotating={providerProxyRotating}
+                onProxyPoolChange={handleUpdateConnectionProxyPool}
                 autoPing={AUTO_PING_SETTINGS_KEYS[providerId] && conn.authType === "oauth" ? {
                   isActive: autoPing.connections[conn.id] === true || autoPing.schedules?.[conn.id]?.enabled === true,
                   reactiveOn: autoPing.connections[conn.id] === true,

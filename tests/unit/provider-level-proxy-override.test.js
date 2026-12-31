@@ -1,7 +1,7 @@
 // Provider-level proxy pool, runtime override (replaces the issue #5 KV
 // default, 2026-11-23): a providerStrategies override routes every keyed
-// connection at request time — provider-level wins over a per-connection
-// pool, a per-connection "__none__" (DIRECT on purpose) is never
+// connection at request time — a per-connection pool pick wins over the
+// provider-level pool, a per-connection "__none__" (DIRECT on purpose) is never
 // overridden, and rotation (proxyPoolIds + rotateStrategy) now works for
 // keyed providers too. Proof: a REAL temp SQLite DB (DATA_DIR) via the
 // real driver, real settings, real getProviderCredentials. Run from tests/:
@@ -79,10 +79,14 @@ describe("resolveProviderLevelProxyPoolId", () => {
 });
 
 describe("resolveEffectiveProxyPoolId", () => {
-  it("provider-level wins over a per-connection pool", async () => {
+  it("per-connection pool wins over the provider-level pool", async () => {
     const [a] = await twoPools("eff-1");
     expect(await connProxy.resolveEffectiveProxyPoolId(
       { proxyPoolId: a.id }, "eff-provider-1", "pool-9"
+    )).toBe("pool-9");
+    // No per-connection pick -> inherits the provider-level pool.
+    expect(await connProxy.resolveEffectiveProxyPoolId(
+      { proxyPoolId: a.id }, "eff-provider-1", null
     )).toBe(a.id);
   });
 
@@ -93,7 +97,7 @@ describe("resolveEffectiveProxyPoolId", () => {
     )).toBe("__none__");
   });
 
-  it("per-connection pool is the fallback when nothing is set above", async () => {
+  it("per-connection pool applies when no provider-level pool is set", async () => {
     expect(await connProxy.resolveEffectiveProxyPoolId(
       {}, "eff-provider-3", "pool-9"
     )).toBe("pool-9");
@@ -113,12 +117,12 @@ describe("keyed provider credentials honour the provider-level pool", () => {
     expect(creds.providerSpecificData.connectionProxyEnabled).toBe(true);
   });
 
-  it("provider-level wins over a per-connection pool", async () => {
+  it("per-connection pool wins over the provider-level pool", async () => {
     const [a, b] = await twoPools("e2e-2");
     await keyedConnection("tokenharbor-wins", "pinned-1", b.id);
     await db.updateSettings({ providerStrategies: { "tokenharbor-wins": { proxyPoolId: a.id } } });
     const creds = await auth.getProviderCredentials("tokenharbor-wins");
-    expect(creds.providerSpecificData.connectionProxyPoolId).toBe(a.id);
+    expect(creds.providerSpecificData.connectionProxyPoolId).toBe(b.id);
   });
 
   it("an explicit __none__ key stays DIRECT under a provider-level pool", async () => {

@@ -247,25 +247,26 @@ export async function resolveProviderLevelProxyPoolId(providerOverride, provider
 
 /**
  * Effective pool for one keyed connection. Precedence:
- * 1. An explicit per-connection "__none__" (DIRECT on purpose) is never
- *    overridden — a deliberately direct key stays direct.
- * 2. The provider-level pool (single pick or rotation) wins over a
- *    per-connection pool, so changing it applies to every key at once.
- * 3. The per-connection pool is the fallback when nothing is set above.
+ * 1. An explicit per-connection pool pick wins — including "__none__"
+ *    (DIRECT on purpose), which is never overridden. This lets a single
+ *    key carry its own proxy while sibling keys stay direct/inherited.
+ * 2. Otherwise the provider-level pool (single pick or rotation) applies
+ *    to every key that has no per-connection pick.
  * Returns a pool id, "__none__", or null.
  */
 export async function resolveEffectiveProxyPoolId(providerOverride, providerId, connectionPoolId) {
   if (connectionPoolId === "__none__") return "__none__";
+  if (connectionPoolId) return connectionPoolId;
   const providerPoolId = await resolveProviderLevelProxyPoolId(providerOverride, providerId);
-  return providerPoolId || connectionPoolId || null;
+  return providerPoolId || null;
 }
 
 /**
  * Resolve the full proxy config for a non-inference call site (connection
  * test, live-model listing, quota refresh, usage fetch, auto-ping) with the
- * SAME precedence inference uses in getProviderCredentials: provider-level
- * pool wins, per-connection pool is the fallback, an explicit "__none__"
- * stays DIRECT. `providerOverride` is the settings.providerStrategies
+ * SAME precedence inference uses in getProviderCredentials: an explicit
+ * per-connection pool (incl. "__none__" DIRECT) wins, then the provider-level
+ * pool. `providerOverride` is the settings.providerStrategies
  * entry for this provider ({} when settings could not be loaded).
  */
 export async function resolveEffectiveConnectionProxyConfig(providerId, providerSpecificData = {}, providerOverride = null) {

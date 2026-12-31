@@ -6,7 +6,7 @@ import PropTypes from "prop-types";
 import { Badge, Toggle, Tooltip } from "@/shared/components";
 import CooldownTimer from "./CooldownTimer";
 
-export default function ConnectionRow({ connection, proxyPools, isOAuth, isFirst, isLast, displayPriority = null, onMoveUp, onMoveDown, onToggleActive, onEdit, onDelete, oneByOneStatus = null, autoPing = null, providerProxyPoolId = null, providerProxyRotating = false }) {
+export default function ConnectionRow({ connection, proxyPools, isOAuth, isFirst, isLast, displayPriority = null, onMoveUp, onMoveDown, onToggleActive, onEdit, onDelete, oneByOneStatus = null, autoPing = null, providerProxyPoolId = null, providerProxyRotating = false, onProxyPoolChange = null }) {
   const proxyPoolMap = new Map((proxyPools || []).map((pool) => [pool.id, pool]));
   const boundProxyPoolId = connection.providerSpecificData?.proxyPoolId || null;
   // "__none__" is a real marker, not "no pool": this key is explicitly
@@ -15,9 +15,8 @@ export default function ConnectionRow({ connection, proxyPools, isOAuth, isFirst
   const isExplicitDirect = boundProxyPoolId === "__none__";
   const boundProxyPool = !isExplicitDirect && boundProxyPoolId ? proxyPoolMap.get(boundProxyPoolId) : null;
   // Provider-level pool (settings providerStrategies): it routes this key
-  // at request time unless the key carries an explicit "__none__" (DIRECT).
-  // Shown as inherited here — the per-key dropdown is gone; the
-  // ProviderProxyCard above the list is the single control.
+  // only when the key has no per-connection pick of its own. A per-key pick
+  // (incl. "__none__" = DIRECT) always wins — see the dropdown below.
   const providerProxyPool = providerProxyPoolId ? proxyPoolMap.get(providerProxyPoolId) : null;
   const effectiveProxyPool = isExplicitDirect ? null : (boundProxyPool || providerProxyPool);
   const effectiveProxyPoolId = isExplicitDirect ? null : (boundProxyPoolId || providerProxyPoolId || null);
@@ -229,7 +228,7 @@ export default function ConnectionRow({ connection, proxyPools, isOAuth, isFirst
               </Badge>
             )}
           </div>
-          {hasAnyProxy && (
+          {(hasAnyProxy || (onProxyPoolChange && (proxyPools || []).length > 0)) && (
             <div className="mt-1 flex items-center gap-2 flex-wrap">
               <span className="max-w-full truncate text-[11px] text-text-muted sm:max-w-[420px]" title={proxyDisplayText}>
                 {proxyDisplayText}
@@ -243,6 +242,22 @@ export default function ConnectionRow({ connection, proxyPools, isOAuth, isFirst
                 <span className="max-w-full truncate text-[11px] text-text-muted sm:max-w-[320px]" title={noProxyText}>
                   no_proxy: {noProxyText}
                 </span>
+              )}
+              {onProxyPoolChange && (proxyPools || []).length > 0 && (
+                <select
+                  value={boundProxyPoolId || ""}
+                  onChange={(e) => onProxyPoolChange(connection.id, e.target.value || null)}
+                  title="Proxy pool for this connection only (overrides the provider-level pool)"
+                  className="max-w-[220px] rounded border border-gray-300 bg-white px-1 py-0.5 text-[11px] text-text-primary dark:border-gray-600 dark:bg-gray-800"
+                >
+                  <option value="">Inherit provider pool{providerProxyPool ? ` (${providerProxyPool.name})` : ""}</option>
+                  <option value="__none__">Direct (no proxy)</option>
+                  {(proxyPools || []).map((pool) => (
+                    <option key={pool.id} value={pool.id}>
+                      {pool.name}{pool.isActive === false ? " (inactive)" : ""}
+                    </option>
+                  ))}
+                </select>
               )}
             </div>
           )}

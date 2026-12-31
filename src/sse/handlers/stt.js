@@ -81,14 +81,14 @@ async function resolveCodexSttProxyOptions(credentials, settings, provider) {
   const providerId = resolveProviderId(provider);
   const providerOverride = (settings?.providerStrategies || {})[providerId] || {};
   // Precedence mirrors resolveEffectiveProxyPoolId (auth.js): an explicit
-  // per-connection "__none__" (DIRECT on purpose) is never overridden,
-  // then the provider-level pick wins, then auth's already-resolved id for
-  // this pick (which carries a rotation pick), then the per-connection pool.
-  const effectivePoolId = rawPsd.proxyPoolId === "__none__"
-    ? "__none__"
+  // per-connection pick (incl. "__none__" DIRECT) wins, then the
+  // provider-level pick, then auth's already-resolved id for this pick
+  // (which carries a rotation pick).
+  const effectivePoolId = rawPsd.proxyPoolId
+    ? rawPsd.proxyPoolId
     : (providerOverride.proxyPoolId
       ? providerOverride.proxyPoolId
-      : (credentials.providerSpecificData?.connectionProxyPoolId ?? rawPsd.proxyPoolId ?? null));
+      : (credentials.providerSpecificData?.connectionProxyPoolId ?? null));
   return resolveConnectionProxyConfig({ ...rawPsd, proxyPoolId: effectivePoolId ?? "" });
 }
 

@@ -471,11 +471,11 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
     // spreads instead of piling on.
     if (connection) noteLeastBusyPick(connection.id);
 
-    // Provider-level proxy pool (settings providerStrategies): the
-    // provider-level pool wins over a per-connection pool, so changing it
-    // applies to every key at once; a per-connection pool is the fallback,
-    // and an explicit per-connection "__none__" (DIRECT on purpose) is
-    // never overridden. No provider-level setting = previous behaviour.
+    // Proxy pool precedence: an explicit per-connection pool pick wins
+    // (incl. "__none__" = DIRECT on purpose, never overridden), so one key
+    // can carry its own proxy while siblings inherit; only keys without a
+    // per-connection pick fall through to the provider-level pool
+    // (settings providerStrategies). No pick anywhere = direct.
     const effectivePoolId = await resolveEffectiveProxyPoolId(
       providerOverride,
       providerId,
