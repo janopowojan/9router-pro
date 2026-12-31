@@ -158,6 +158,10 @@ export default function QuotaTable({
           const isCreditBalance = quota.isCreditBalance === true;
           const colors = isCreditBalance
             ? { text: "text-blue-600 dark:text-blue-400", bg: "bg-blue-500", bgLight: "bg-blue-500/10", emoji: "💰" }
+            : isUnlimited && quota.neutralBar
+            ? { text: "text-text-primary", bg: "bg-neutral-900 dark:bg-white", bgLight: "bg-black/5 dark:bg-white/10", emoji: "⚪" }
+            : isUnlimited
+            ? getColorClasses(100)
             : getColorClasses(quota.colorPercentage ?? quota.remaining);
           // Qoder flags open-ended plans with `neverExpires` (its API reports a
           // year-9999 sentinel). Return "-"/"Never expires" rather than an empty
@@ -215,13 +219,13 @@ export default function QuotaTable({
 
               {/* Progress + used/total */}
               <div className={`min-w-0 flex-1 ${compact ? "space-y-1" : "space-y-1.5"}`}>
-                {!isUnlimited && !isCreditBalance && (
+                {(!isUnlimited || quota.showFullBar) && !isCreditBalance && (
                 <div className={`${compact ? "h-1" : "h-1.5"} rounded-full overflow-hidden border ${colors.bgLight} ${
-                  quota.remaining === 0 ? "border-black/10 dark:border-white/10" : "border-transparent"
+                  !isUnlimited && quota.remaining === 0 ? "border-black/10 dark:border-white/10" : "border-transparent"
                 }`}>
                   <div
                     className={`h-full transition-all duration-300 ${colors.bg}`}
-                    style={{ width: `${Math.min(100, Math.max(0, quota.remaining || 0))}%` }}
+                    style={{ width: `${isUnlimited ? 100 : Math.min(100, Math.max(0, quota.remaining || 0))}%` }}
                   />
                 </div>
                 )}
@@ -231,7 +235,7 @@ export default function QuotaTable({
                     className="text-text-muted truncate"
                     title={
                       isUnlimited
-                        ? `${fmt(quota.used)} used · Unlimited`
+                        ? `${quota.usedDisplay || fmt(quota.used)}${quota.unit ? ` ${quota.unit}` : ""} used · Unlimited`
                         : isCreditBalance
                         ? `Credit balance: ${(Number(quota.total) || 0).toFixed(2)} ${quota.currency || ""}`
                         : `${fmt(quota.used)} / ${quota.total > 0 ? fmt(quota.total) : "∞"}`
@@ -250,6 +254,13 @@ export default function QuotaTable({
                   </span>
                 </div>
               </div>
+
+              {quota.detailLeft && (
+                <div className={`flex items-center justify-between gap-2 text-text-muted tabular-nums whitespace-nowrap ${compact ? "text-[10px]" : "text-xs"}`}>
+                  <span>{quota.detailLeft}</span>
+                  {quota.detailRight ? <span>{quota.detailRight}</span> : null}
+                </div>
+              )}
 
               {/* Reset time */}
               <div className="min-w-0 shrink">

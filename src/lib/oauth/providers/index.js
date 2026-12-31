@@ -35,6 +35,7 @@ import nous from "./nous.js";
 import mistral from "./mistral.js";
 import freepi from "./freepi.js";
 import freecode from "./freecode.js";
+import agentastic from "./agentastic.js";
 import workbuddy from "./workbuddy.js";
 import workbuddyCn from "./workbuddy-cn.js";
 
@@ -71,6 +72,7 @@ const PROVIDERS = {
   mistral,
   freepi,
   freecode,
+  agentastic,
   workbuddy,
   "workbuddy-cn": workbuddyCn,
 };

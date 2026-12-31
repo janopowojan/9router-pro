@@ -717,6 +717,15 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
 
       const input = callbackUrl.trim();
 
+      // Agentastic: callback page shows one-time code agentastic:<state>:<code>
+      if (provider === "agentastic") {
+        const m = input.match(/^agentastic:([A-Za-z0-9_-]{43}):([A-Za-z0-9_.~-]{1,2048})$/);
+        if (!m) throw new Error("Paste the one-time code from Agentastic (agentastic:...)");
+        if (authData?.state && m[1] !== authData.state) throw new Error("Code does not match this sign-in attempt; start Connect again");
+        await exchangeTokens(m[2], m[1]);
+        return;
+      }
+
       // Trae/Windsurf/Zed proxy flow fallback (popup blocked): paste the full callback URL
       if (PROXY_OAUTH_PROVIDERS.has(provider) && input) {
         const res = await fetch(`/api/oauth/${provider}/exchange`, {
@@ -795,7 +804,9 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
   const isKimchiProvider = provider === "kimchi";
   const deviceLoginUrl = deviceData?.verification_uri_complete || deviceData?.verification_uri || "";
   const modalTitle = isXaiProvider ? "Connect Grok Build OAuth" : `Connect ${providerInfo.name}`;
-  const manualPlaceholder = provider === "freecode"
+  const manualPlaceholder = provider === "agentastic"
+    ? "agentastic:...:..."
+    : provider === "freecode"
     ? "http://127.0.0.1:20127/callback?code=...&state=..."
     : isXaiProvider
       ? "http://127.0.0.1:56121/callback?code=... or copied code"
@@ -921,7 +932,9 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
                   Step 2: Paste the {provider === "xai" ? "callback URL or copied code" : isKimchiProvider ? "callback URL or copied token" : "callback URL"} here
                 </p>
                 <p className="text-xs text-text-muted mb-2">
-                  {provider === "freecode"
+                  {provider === "agentastic"
+                    ? "After signing in, Agentastic shows a one-time code — copy it and paste it here."
+                    : provider === "freecode"
                     ? "After signing in, your browser goes to a 127.0.0.1 address that may not load — that is expected. Copy the full URL from the address bar and paste it here."
                     : provider === "xai"
                     ? "If xAI shows a code instead of redirecting, paste that code here."

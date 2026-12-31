@@ -174,6 +174,7 @@ import p177 from "./qzgo.js";
 import p178 from "./regolo.js";
 import p179 from "./smartsproxy.js";
 import p180 from "./freecode.js";
+import pAgentastic from "./agentastic.js";
 import pWorkbuddy from "./workbuddy.js";
 import pWorkbuddyCn from "./workbuddy-cn.js";
 import pBansos from "./bansos.js";
@@ -359,4 +360,5 @@ export default [
   p178,
   p179,
   p180,
+  pAgentastic,
 ];

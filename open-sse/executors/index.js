@@ -43,6 +43,7 @@ import { OrcaRouterExecutor } from "./orcarouter.js";
 import { MistralExecutor } from "./mistral.js";
 import { KryzenTeamExecutor } from "./kryzen-team.js";
 import { FreePiExecutor } from "./freepi.js";
+import { AgentasticExecutor } from "./agentastic.js";
 import { FreecodeExecutor } from "./freecode.js";
 import { WorkbuddyExecutor } from "./workbuddy.js";
 import { DeepAIExecutor } from "./deepai.js";
@@ -103,6 +104,7 @@ const executors = {
   mistral: new MistralExecutor(),
   "kryzen-team": new KryzenTeamExecutor(),
   freepi: new FreePiExecutor(),
+  agentastic: new AgentasticExecutor(),
   freecode: new FreecodeExecutor(),
   deepai: new DeepAIExecutor(),
   dai: new DeepAIExecutor(), // Alias for deepai
